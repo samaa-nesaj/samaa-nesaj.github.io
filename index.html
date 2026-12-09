@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nesaj Sadayem · Project Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a consultant's control drawing — exact, calm, one screen for daily use.
+   IDEA: the AutoCAD progress print in the site office, kept live.
+   PICTURE: the real master plan; villa footprints filled by stage colour / orange / white, block outlines in dark slate.
+   COLOUR and TYPE: SAMAA white header with both logos, deep green-slate stage bar, SAMAA green accent; Inter Tight + Inter.
+   LAYOUT: stage switch, drawing, three counters, one command box, then quiet tabs. */
+:root{color-scheme:light dark;--navy:#2C4428;--navy2:#36522F;--gold:#41623C;--bg:light-dark(#F3F5F1,#0f1712);--card:light-dark(#FFFFFF,#18231b);--ink:light-dark(#17263B,#E8EDF3);--mute:light-dark(#64748B,#9AA8BA);--line:light-dark(#E1E6DE,#2a3a2e);--done:#A4D6AC;--doneInk:light-dark(#2F7D3F,#8fd19b);--pend:#F4A259;--pendInk:light-dark(#B55F10,#f4b27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1400px;margin:0 auto;padding:0 max(2vw,10px)}
+.muted{color:var(--mute)}.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#fff;color:#17263B;border-bottom:1px solid var(--line)}
+.bar1{display:flex;align-items:center;gap:12px;padding-block:8px}
+.bar1 .logo{height:46px;width:auto;display:block}
+.bar1 .ttl{flex:1;min-width:0}
+.bar1 h1{font-size:17px;color:#1F2A24}
+.bar1 small{display:block;font:400 12.5px Inter,sans-serif;color:#64748B}
+.side{display:flex;align-items:center;gap:10px}
+.mc{display:flex;flex-direction:column;align-items:center;font-size:10.5px;color:#64748B;line-height:1.1}
+.mc img{height:34px;width:auto;display:block}
+.sync{font-size:12px;color:#475569;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#8a96a6}.dot.on{background:#3FA35A}.dot.err{background:#D9534F}
+.ro{font-size:11.5px;font-weight:700;color:#41623C;border:1px solid #41623C;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.stagebar{background:var(--navy)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-block:6px 8px}
+.seg button{min-height:42px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:#d7dde3;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.seg .sd{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:0;border:1px solid rgba(255,255,255,.6)}
+.seg button[aria-selected=true]{background:#fff;color:#1F2A24;box-shadow:inset 0 -3px 0 var(--gold)}
+@media(max-width:480px){.seg .sd{display:none}.seg button{font-size:12.5px;padding:0 3px}}
+@media(max-width:600px){.bar1 .logo{height:36px}.mc img{height:26px}.mc span{display:none}.bar1 h1{font-size:15px}.sync span{display:none}}
+</style>
+<header class="top">
+  <div class="wrap bar1">
+    <img class="logo" src="samaa.png" alt="SAMAA">
+    <div class="ttl"><h1>Nesaj Sadayem · Project Control</h1><small><span id="lastUpd">no data yet</span> <span class="ro hidden" id="roBadge">View only</span></small></div>
+    <div class="side">
+      <span class="sync" title="Shared data"><i class="dot" id="syncDot"></i><span id="syncText">Connecting…</span></span>
+      <div class="mc"><img src="bcc.png" alt="BCC"><span>Main contractor</span></div>
+    </div>
+  </div>
+  <div class="stagebar"><div class="wrap seg" role="tablist" id="stageTabs"></div></div>
+</header>
+
+<style>
+.mapcard{position:relative;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fig{position:relative;height:min(68vh,760px);min-height:380px;touch-action:none;background:#fff}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.tl{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;max-width:calc(100% - 16px)}
+.tl input,.tl select{height:40px;border:1px solid #cfd7e1;border-radius:8px;background:#fff;color:#17263B;padding:0 10px;font-size:16px}
+.tl input{width:120px}.tl select{max-width:190px}
+.tr{position:absolute;left:8px;top:56px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.ib{width:42px;height:42px;border:1px solid #cfd7e1;border-radius:9px;background:#fff;color:#17263B;font-weight:700;font-size:18px;display:grid;place-items:center;padding:0}
+.ib svg{width:20px;height:20px}
+.ib[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.legend{position:absolute;right:8px;top:8px;display:flex;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.94);border:1px solid #dde3ea;border-radius:8px;padding:5px 9px;font-size:12px;color:#17263B;z-index:2}
+.sw{display:inline-block;width:13px;height:13px;border:1px solid #1F2933;border-radius:2px;vertical-align:-2px;margin-inline-end:5px}
+.selbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;background:var(--navy);color:#fff;border-radius:12px;padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px);box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.selbar b{padding:0 6px}
+.selbar button{min-height:38px;border-radius:8px;border:0;padding:0 10px;font-weight:600}
+.zl{position:absolute;right:8px;bottom:6px;font-size:11.5px;color:#64748B;background:rgba(255,255,255,.9);padding:2px 7px;border-radius:6px;z-index:2}
+.north{position:absolute;right:10px;bottom:34px;z-index:2;pointer-events:none}.north svg{display:block;transition:none}
+.fig:fullscreen{height:100vh}
+@media(max-width:700px){.legend{top:auto;bottom:6px;left:8px;right:auto}.fig{height:clamp(320px,80vw,520px);min-height:300px}.tl input{width:84px}.tl select{max-width:140px}.tl input,.tl select{height:38px}.tr{top:52px}.ib{width:38px;height:38px}.legend{font-size:11px;gap:6px}.zl{display:none}}
+.seg .s{display:none}@media(max-width:480px){.seg .l{display:none}.seg .s{display:inline}}
+</style>
+<main class="wrap">
+<section class="mapcard" aria-label="Site layout">
+  <div class="fig" id="fig">
+    <canvas id="cv" aria-label="Interactive master plan. Tap a villa for details."></canvas>
+    <div class="tl">
+      <input id="q" inputmode="numeric" placeholder="Villa no." aria-label="Find villa">
+      <select id="blockSel" aria-label="Block"><option value="">All blocks</option></select>
+    </div>
+    <div class="tr">
+      <button class="ib" id="bIn" aria-label="Zoom in" title="Zoom in">+</button>
+      <button class="ib" id="bOut" aria-label="Zoom out" title="Zoom out">−</button>
+      <button class="ib" id="bFit" aria-label="Fit" title="Fit to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="ib" id="bSel" aria-pressed="false" aria-label="Select villas" title="Select several villas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8.5 12.5l2.5 2.5 5-6"/></svg></button>
+      <button class="ib" id="bFull" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--done)"></i>Completed</span><span><i class="sw" style="background:var(--pend)"></i>Pending</span><span><i class="sw" style="background:#fff"></i>No request</span></div>
+    <div class="zl" id="loadMsg">Loading drawing…</div>
+    <div class="tip hidden" id="tip"></div>
+    <div class="north" title="North"><svg viewBox="0 0 48 48" width="42" height="42" aria-label="North arrow"><circle cx="24" cy="24" r="12" fill="#fff" stroke="#0B192E" stroke-width="1.5"/><path id="northArrow" d="M24 13l5 14-5-3.5-5 3.5z" fill="#0B192E"/><text id="northN" x="24" y="7" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="700" fill="#0B192E" font-family="Inter,sans-serif">N</text></svg></div>
+    <div class="selbar hidden" id="selbar"></div>
+  </div>
+</section>
+
+<style>
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.ct{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:start;min-height:64px}
+.ct b{display:block;font:700 clamp(22px,3.4vw,30px)/1.1 "Inter Tight",Inter,sans-serif}
+.ct span{font-size:12.5px;color:var(--mute)}
+.ct[aria-pressed=true]{outline:2px solid var(--navy);outline-offset:-2px}
+.ct.c b{color:var(--doneInk)}.ct.p b{color:var(--pendInk)}
+.prog{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--mute);flex-wrap:wrap;background:none;border:0;padding:0;width:100%;text-align:start}
+.track{flex:1 1 200px;height:12px;border-radius:99px;background:light-dark(#e3e8ee,#26342b);overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.prog strong{color:var(--ink);font-size:15px}
+.fbar{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.cmd{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.cmdrow{display:flex;gap:8px}
+.cmdrow input{flex:1;min-height:46px;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:light-dark(#fff,#101912)}
+.btn{min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px}
+</style>
+<section class="counts" id="counts" aria-label="Stage counts"></section>
+<button class="prog" id="prog"></button>
+<div class="chips hidden" id="insights"></div>
+<div class="fbar hidden" id="fbar"></div>
+<div class="warn hidden" id="bundle" style="margin-top:12px"></div>
+<div class="pubbar hidden" id="pubbar"></div>
+<section class="cmd" aria-label="Quick update">
+  <div class="cmdrow"><input id="cmd" dir="auto" placeholder="Villa no. or update, e.g. Snagging done 48-55" aria-label="Villa number or update"><button class="btn pri" id="cmdGo">Go</button></div>
+  <div class="hint">Examples: <b>53</b> · <b>pending 60-64</b> (uses the open stage) · <b>Snagging done 1-12, 30</b> · <b>تسليم انتظار بلوك 5</b> · <b>reset 70</b></div>
+  <div id="cmdOut"></div>
+</section>
+
+<style>
+.secnav{display:flex;gap:4px;overflow-x:auto;margin:16px 0 8px;border-bottom:1px solid var(--line)}
+.secnav button{border:0;background:none;padding:10px 12px;min-height:44px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap}
+.secnav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:28px}
+.panel h2{font-size:19px;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+textarea,.in{border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#101912);padding:8px 10px;font-size:16px}
+.in{min-height:44px}textarea{width:100%;min-height:90px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
+th{font-weight:600;color:var(--mute);white-space:nowrap}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-COMPLETED{background:#dff1e2;color:#1f6b31}.t-PENDING{background:#fde6cf;color:#9a4f0b}.t-NOT_SUBMITTED{background:light-dark(#eef1f5,#27362c);color:var(--mute)}
+.warn{background:light-dark(#fff6e5,#352b14);border:1px solid #e9c37b;border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.err{background:light-dark(#fdecea,#3a1d1a);border:1px solid #e3a39b;border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:6px 10px}.kpi b{display:block;font-size:19px}
+.blocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.bc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:start;background:var(--card)}
+.bc h3{font-size:16px;margin-bottom:4px}
+.mini{display:grid;grid-template-columns:82px 1fr 40px;gap:6px;align-items:center;font-size:12.5px;margin-top:3px}
+.mini .track{height:8px}
+pre.code{white-space:pre-wrap;background:light-dark(#f3f5f8,#101912);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13.5px;max-height:320px;overflow:auto}
+body.readonly #bSel,body.readonly .hint{display:none!important}
+body.snap .exp{display:none!important}
+.seg{gap:8px;padding-block:8px 10px}
+.seg button{display:grid;grid-template-columns:1fr auto;grid-template-areas:"h p" "b b" "n n";gap:4px 8px;align-items:center;text-align:start;min-height:84px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);color:#e3e9e1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.seg button[aria-selected=true]{background:#fff;color:#1F2A24;box-shadow:0 6px 18px rgba(0,0,0,.18),inset 0 -3px 0 var(--gold)}
+.seg .sh{grid-area:h;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg .sp{grid-area:p;font:700 22px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.5px}.seg .sp small{font-size:13px;opacity:.7;margin-inline-start:1px}
+.seg .sb{grid-area:b;height:6px;border-radius:99px;background:rgba(127,140,127,.25);overflow:hidden;display:flex}.seg .sb i{display:block;height:100%}
+.seg .sn{grid-area:n;font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.seg{gap:5px}.seg button{min-height:62px;padding:7px 8px;grid-template-areas:"h h" "p p" "b b"}.seg .sn{display:none}.seg .sp{font-size:18px}.seg .sh{font-size:12px}}
+.tip{position:absolute;z-index:4;pointer-events:none;background:#1F2A24;color:#fff;font-size:12.5px;line-height:1.35;padding:6px 9px;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.25);white-space:nowrap}
+.tip span{font-weight:600;filter:brightness(1.9)}
+.tl4{display:grid;grid-template-columns:repeat(4,1fr);position:relative;margin:6px 0 12px}
+.tl4::before{content:"";position:absolute;left:12%;right:12%;top:15px;height:2px;background:var(--line)}
+.tn{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;font-size:11.5px;color:var(--mute)}
+.tn i{width:30px;height:30px;border-radius:50%;border:1.5px solid #1F2933;display:grid;place-items:center;font-style:normal;font-weight:700;color:#17263B;font-size:13px}
+.tn.on span{color:var(--ink);font-weight:700}.tn.on i{box-shadow:0 0 0 3px light-dark(#fff,#18231b),0 0 0 5px var(--gold)}
+.foot{max-width:1400px;margin:0 auto;padding:6px max(2vw,10px) 30px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
+.foot img{height:26px}
+.pubbar{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#eef6ee;border:1px solid #cfe5d2;border-radius:12px;padding:10px 12px;font-size:14px}
+.pscard{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;background:var(--card,#fff)}
+.pshead{display:flex;justify-content:space-between;align-items:center;gap:10px}.pshead span{display:block;color:var(--mute);font-size:12.5px}
+.pscount{font-size:13px;color:var(--mute);white-space:nowrap}.pscount b{font-size:24px;color:var(--ink,#0F1E12)}
+.okbox{background:#e6f4e8;color:#1f6b31;border-radius:10px;padding:9px 11px;font-size:13.5px;font-weight:600}
+.psg{margin-top:10px}.psh{font-size:12.5px;font-weight:700;color:var(--gold);display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.psi{display:flex;align-items:flex-start;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line);font-size:14px;cursor:pointer;border-radius:8px}
+.psi input{width:20px;height:20px;margin:1px 0 0;accent-color:#2e8b47;flex:none}
+.psi.on{background:#f1f9f2}.psi.on .psn{color:#1f6b31}
+.psi small{display:block;color:var(--mute);font-size:11.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:600;min-height:36px;color:var(--ink)}
+.chip:hover{border-color:var(--gold)}
+.chip::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-inline-end:7px;vertical-align:1px}
+details summary{cursor:pointer;padding:6px 0;font-weight:600}
+.drop{display:flex;align-items:center;justify-content:center;min-height:86px;border:2px dashed var(--gold);border-radius:12px;background:light-dark(#fbf8f1,#1b2a1e);font-weight:700;font-size:17px;cursor:pointer;margin:10px 0}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<nav class="secnav" role="tablist" id="secnav"></nav>
+<section id="panels"></section>
+</main>
+<footer class="foot"><img src="samaa.png" alt="SAMAA"><span>Consultant · SAMAA</span><span>·</span><img src="bcc.png" alt="BCC"><span>Main contractor · BCC</span><span style="margin-inline-start:auto">Nesaj Sadayem, Jeddah · 352 villas · 22 blocks</span><a href="#" id="edLink" class="hidden" style="color:var(--mute);font-size:12px">Editor sign-in</a></footer>
+
+<style>
+.sheet{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 40px rgba(11,25,46,.25);overflow:auto;inset-inline-end:16px;top:16px;bottom:16px;width:min(400px,calc(100vw - 32px));border-radius:14px;padding:16px}
+@media(max-width:700px){.sheet{inset-inline:0;top:auto;bottom:0;width:100%;max-height:72vh;border-radius:16px 16px 0 0}}
+.sheet h2{font-size:24px}
+.close{position:absolute;inset-inline-end:10px;top:10px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px}
+.srow{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.srow.cur{background:light-dark(#f6f1e6,#1f2e22);margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;border:1.5px solid #1F2933;color:#17263B}
+.ic.COMPLETED{background:var(--done)}.ic.PENDING{background:var(--pend)}.ic.NOT_SUBMITTED{background:#fff}
+.stbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.stbtns button{min-height:48px;border-radius:9px;border:1.5px solid #1F2933;font-weight:700;color:#17263B}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(11,25,46,.55);display:grid;place-items:center;padding:16px}
+.modal>div{background:var(--card);border-radius:14px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px}
+.toast{position:fixed;z-index:40;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:90vw}
+</style>
+<aside class="sheet hidden" id="sheet" aria-live="polite"></aside>
+<div class="modal hidden" id="modal"><div id="modalBody"></div></div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<style>
+/* polish pass: calmer surfaces, clearer hierarchy, SAMAA green as the one accent */
+.top{box-shadow:0 1px 0 var(--line)}
+.bar1{padding-block:10px}
+.bar1 .logo{height:52px}
+.bar1 h1{font-size:18px;letter-spacing:-.1px}
+.stagebar{background:linear-gradient(#2C4428,#26401F)}
+.seg button{border-radius:10px;transition:background .15s}
+.seg button:not([aria-selected=true]):hover{background:rgba(255,255,255,.14)}
+.mapcard{border-radius:16px;box-shadow:0 1px 2px rgba(20,30,20,.05),0 8px 24px rgba(20,30,20,.06);border-color:var(--line)}
+.tl input,.tl select,.ib{box-shadow:0 1px 2px rgba(0,0,0,.06);border-color:#dfe4dc}
+.ib:hover{background:#f4f7f3}
+.legend{border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.counts{gap:10px}
+.ct{border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(20,30,20,.04);display:flex;flex-direction:column;justify-content:center}
+.ct b{font-size:clamp(26px,3.6vw,34px);letter-spacing:-.5px}
+.ct.n b{color:var(--mute)}
+.ct[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
+.prog{margin-top:10px}
+.track{height:10px}
+.cmd{border-radius:14px;box-shadow:0 1px 2px rgba(20,30,20,.04)}
+.cmdrow input{border-radius:11px;min-height:48px;background:light-dark(#F7F9F6,#101912)}
+.btn{border-radius:10px}
+.btn.pri{background:var(--gold);border-color:var(--gold)}
+.btn.pri:hover{filter:brightness(1.08)}
+.secnav{border-bottom:0;gap:6px;margin-top:20px}
+.secnav button{border-radius:99px;border:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card);min-height:40px;padding:6px 14px}
+.secnav button[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:#fff}
+.panel{border-radius:16px;box-shadow:0 1px 2px rgba(20,30,20,.04)}
+.bc{border-radius:14px;transition:box-shadow .15s}
+.bc:hover{box-shadow:0 4px 14px rgba(20,30,20,.08)}
+.sheet{border-radius:18px;box-shadow:0 18px 48px rgba(20,30,20,.22)}
+.srow.cur{background:light-dark(#EEF4EC,#1f2e22)}
+.drop{border-color:var(--gold);background:light-dark(#F3F7F1,#18261b)}
+.ro{color:var(--gold);border-color:var(--gold)}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="ghdb.js"></script>
+<script src="fastxlsx.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
