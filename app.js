@@ -497,7 +497,7 @@ function renderSelBar() {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---------------- database ----------------
 const clean = o => JSON.parse(JSON.stringify(o));
-const KEEP = new Set(['id', 'no', 'rev', 't', 'act', 'vs', 'sd', 'dd', 'cd', 'rs', 'rr', 's', 'r', 'bic', 'cm', 'k', 'miss']);
+const KEEP = new Set(['id', 'no', 'rev', 't', 'act', 'vs', 'sd', 'dd', 'cd', 'rs', 'rr', 's', 'r', 'bic', 'cm', 'k', 'miss', 'fin']);
 const lines = s => [...new Set(String(s).split(/\n/).map(x => x.trim()).filter(Boolean))].join('\n');
 /** Keeps only what the page shows, so big logs stay light in the shared database. */
 function compactRec(r) { const o = {}; for (const k in r) { if (!KEEP.has(k)) continue; let v = r[k]; if (v == null || v === '') continue;

@@ -251,12 +251,15 @@
       let st = mapStatus(rs, opts.statusMap), re;
       if (st.includes('|')) { const p = st.split('|'); st = p[0]; re = p[1]; }
       else { re = mapResponse(rr, opts.responseMap); if (st === 'OPEN' && re === 'UNMAPPED') re = 'PENDING'; }
+      // Procore can show Open for a while after the last approver signs: the last approver's approval closes it.
+      let fin = 0;
+      if (st === 'OPEN' && rr) { const ls = String(rr).split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (ls.length > 1) { const last = mapResponse(ls[ls.length - 1], opts.responseMap); if (last === 'APPROVED' || last === 'APPROVED_AS_NOTED') { st = 'CLOSED'; re = last; fin = 1; } } }
       if (st === 'UNMAPPED' && rs) unS.add(rs);
       if (re === 'UNMAPPED' && rr) unR.add(rr);
       const rec = {id: g('SOURCE_ID'), no: g('NUMBER'), rev: g('REVISION'), t: g('TITLE'), act: g('ACTIVITY'), vs: [...r0.villas].sort((a, b) => a - b),
         disc: g('DISCIPLINE'), loc: g('LOCATION'), fl: g('FLOOR'), con: g('CONTRACTOR'), by: g('SUBMITTED_BY'),
         sd: parseDate(g('SUBMITTED_DATE'), opts.dateOrder), dd: parseDate(g('DUE_DATE'), opts.dateOrder), id8: parseDate(g('INSPECTION_DATE'), opts.dateOrder), cd: parseDate(g('CLOSED_DATE'), opts.dateOrder),
-        rs, rr, s: st, r: re, bic: g('BALL_IN_COURT'), apr: g('APPROVERS'), cm: g('COMMENTS')};
+        rs, rr, s: st, r: re, bic: g('BALL_IN_COURT'), apr: g('APPROVERS'), cm: g('COMMENTS')}; if (fin) rec.fin = 1;
       for (const f of ['SUBMITTED_DATE','DUE_DATE','INSPECTION_DATE','CLOSED_DATE']) { const raw = g(f); if (raw && !parseDate(raw, opts.dateOrder)) issues.push('Unreadable ' + FIELDS[f][0] + ': "' + raw + '"'); }
       rec.k = identityKey(rec, stage);
       let outcome, changes = [];
