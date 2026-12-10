@@ -251,15 +251,25 @@
       let st = mapStatus(rs, opts.statusMap), re;
       if (st.includes('|')) { const p = st.split('|'); st = p[0]; re = p[1]; }
       else { re = mapResponse(rr, opts.responseMap); if (st === 'OPEN' && re === 'UNMAPPED') re = 'PENDING'; }
-      // Procore can show Open for a while after the last approver signs: the last approver's approval closes it.
-      let fin = 0;
-      if (st === 'OPEN' && rr) { const ls = String(rr).split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (ls.length > 1) { const last = mapResponse(ls[ls.length - 1], opts.responseMap); if (last === 'APPROVED' || last === 'APPROVED_AS_NOTED') { st = 'CLOSED'; re = last; fin = 1; } } }
+      // Approval workflow: one approver per line, with their response on the same line of Response.
+      let wf = null, fin = 0;
+      { const al = String(g('APPROVERS') || '').split(/\r?\n/), rl = String(rr || '').split(/\r?\n/);
+        if (al.filter(x => x.trim()).length > 1) wf = al.map((a, i) => a.trim() ? [a.trim().replace(/\s*\(.*$/, ''), mapResponse((rl[i] || '').trim(), opts.responseMap)] : null).filter(Boolean); }
+      // The final approver (Eng. Makki by default) decides: approved by him = closed, otherwise still waiting.
+      const finalRe = new RegExp(opts.finalApprover || 'makki', 'i');
+      const fi = wf ? wf.findIndex(x => finalRe.test(x[0])) : -1;
+      if (fi >= 0 && st !== 'VOID' && st !== 'DRAFT') {
+        const fr = wf[fi][1];
+        if (fr === 'APPROVED' || fr === 'APPROVED_AS_NOTED') { st = 'CLOSED'; re = fr; fin = 1; }
+        else if (fr === 'REJECTED' || fr === 'REVISE_AND_RESUBMIT') { st = 'CLOSED'; re = fr; }
+        else if (!(st === 'CLOSED' && (re === 'REJECTED' || re === 'REVISE_AND_RESUBMIT'))) { st = 'OPEN'; re = 'PENDING'; }
+      }
       if (st === 'UNMAPPED' && rs) unS.add(rs);
       if (re === 'UNMAPPED' && rr) unR.add(rr);
       const rec = {id: g('SOURCE_ID'), no: g('NUMBER'), rev: g('REVISION'), t: g('TITLE'), act: g('ACTIVITY'), vs: [...r0.villas].sort((a, b) => a - b),
         disc: g('DISCIPLINE'), loc: g('LOCATION'), fl: g('FLOOR'), con: g('CONTRACTOR'), by: g('SUBMITTED_BY'),
         sd: parseDate(g('SUBMITTED_DATE'), opts.dateOrder), dd: parseDate(g('DUE_DATE'), opts.dateOrder), id8: parseDate(g('INSPECTION_DATE'), opts.dateOrder), cd: parseDate(g('CLOSED_DATE'), opts.dateOrder),
-        rs, rr, s: st, r: re, bic: g('BALL_IN_COURT'), apr: g('APPROVERS'), cm: g('COMMENTS')}; if (fin) rec.fin = 1;
+        rs, rr, s: st, r: re, bic: g('BALL_IN_COURT'), apr: g('APPROVERS'), cm: g('COMMENTS')}; if (fin) rec.fin = 1; if (wf) rec.wf = wf;
       for (const f of ['SUBMITTED_DATE','DUE_DATE','INSPECTION_DATE','CLOSED_DATE']) { const raw = g(f); if (raw && !parseDate(raw, opts.dateOrder)) issues.push('Unreadable ' + FIELDS[f][0] + ': "' + raw + '"'); }
       rec.k = identityKey(rec, stage);
       let outcome, changes = [];

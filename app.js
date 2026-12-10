@@ -404,10 +404,25 @@ async function saveChecklist(villas, codes, label) {
 function openSheet(n) { selected = n; renderSheet(); draw(); }
 function closeSheet() { selected = null; $('sheet').classList.add('hidden'); draw(); }
 const uniq = s => [...new Set(String(s || '').split(/\n/).map(x => x.trim()).filter(Boolean))].join(', ');
+const WF_ICON = {APPROVED: ['✓', '#1f6b31', '#dff1e2'], APPROVED_AS_NOTED: ['✓', '#1f6b31', '#dff1e2'], REJECTED: ['✕', '#8a2a20', '#f8dcd8'], REVISE_AND_RESUBMIT: ['✕', '#8a2a20', '#f8dcd8']};
+/** Who has signed the request, and who it is waiting for (the final approver decides). */
+function wfLine(r) {
+  if (!r.wf || !r.wf.length) return '';
+  const ok = r.wf.filter(x => WF_ICON[x[1]] && WF_ICON[x[1]][0] === '✓').length; const fin = r.wf.find(x => /makki/i.test(x[0]));
+  const wait = r.wf.find(x => !WF_ICON[x[1]]);
+  const head = r.fin ? 'Approved by Eng. ' + (fin ? fin[0] : '') + ' — closed' : (fin && !WF_ICON[fin[1]] ? 'Approved ' + ok + ' of ' + r.wf.length + (wait ? ' · waiting for ' + wait[0] : '') + ' · closes when ' + fin[0] + ' approves' : 'Approved ' + ok + ' of ' + r.wf.length);
+  return '<tr class="wfrow"><td></td><td colspan="5"><b>' + esc(head) + '</b><div class="wf">' + r.wf.map(([nm, rsp]) => { const x = WF_ICON[rsp] || ['…', '#64748B', '#eef1f5']; return '<span class="tag" style="color:' + x[1] + ';background:' + x[2] + (/makki/i.test(nm) ? ';outline:1.5px solid ' + x[1] : '') + '">' + x[0] + ' ' + esc(nm) + '</span>'; }).join('') + '</div></td></tr>';
+}
+function wfBox(n) {
+  const d = docs.get(n); const rq = M.latest((d && d.rq && d.rq[stage]) || []).filter(r => r.wf && r.wf.length);
+  if (!rq.length) return '';
+  return '<div class="pscard" style="padding:10px 12px"><b>Procore workflow</b><table style="width:100%">' + rq.map(r => '<tr><td style="padding:2px 0" class="muted">' + esc(r.no || '') + '</td></tr>' + wfLine(r).replace('<td></td><td colspan="5">', '<td>')).join('') + '</table></div>';
+}
 function reqRow(r) {
   const ag = M.aging(r, todayLocal());
-  return '<tr><td>' + esc(r.no || '—') + (r.rev ? ' <span class="muted">r' + esc(r.rev) + '</span>' : '') + '</td><td>' + esc(r.t || r.act || '') + (r.miss ? ' <span class="tag t-PENDING">not in latest snapshot</span>' : '') + '</td><td>' + esc(r.rs || '—') + '</td><td>' + esc(uniq(r.rr) || '—') + '</td><td>' + esc(uniq(r.bic) || '—') + '</td><td>' + esc(fmtD(r.dd || r.sd)) + (ag && ag.overdue ? ' <span class="tag t-PENDING">' + ag.overdue + 'd overdue</span>' : '') + '</td></tr>';
+  return wfRowWrap(r, '<tr><td>' + esc(r.no || '—') + (r.rev ? ' <span class="muted">r' + esc(r.rev) + '</span>' : '') + '</td><td>' + esc(r.t || r.act || '') + (r.miss ? ' <span class="tag t-PENDING">not in latest snapshot</span>' : '') + '</td><td>' + esc(r.rs || '—') + '</td><td>' + esc(uniq(r.rr) || '—') + '</td><td>' + esc(uniq(r.bic) || '—') + '</td><td>' + esc(fmtD(r.dd || r.sd)) + (ag && ag.overdue ? ' <span class="tag t-PENDING">' + ag.overdue + 'd overdue</span>' : '') + '</td></tr>');
 }
+const wfRowWrap = (r, row) => row + wfLine(r);
 function renderSheet() {
   const n = selected; if (!n) return; const g = villaGeo.get(n); const d = docs.get(n) || {};
   const block = M.blockOf(n);
@@ -423,6 +438,7 @@ function renderSheet() {
     '<div class="tl4">' + M.STAGES.map(st => { const r = stateOf(n, st); return '<div class="tn' + (st === stage ? ' on' : '') + '"><i style="background:' + colOf(r.state, st) + '">' + (r.state === 'COMPLETED' ? '✓' : r.state === 'PENDING' ? '…' : '') + '</i><span>' + esc(({SUBMITTALS: 'Submittals', SNAGGING: 'Snagging', DESNAGGING: 'De-snag', HANDOVER: 'Handover'})[st]) + '</span></div>'; }).join('') + '</div>' +
     (stage === 'SUBMITTALS' ? '<div class="pscard">' + preSnagHtml(n) + '</div>' : '') +
     (stage === 'SUBMITTALS' ? '<details style="margin-top:10px"><summary>All stages</summary>' + rows + '</details>' : rows) +
+    (stage !== 'SUBMITTALS' ? wfBox(n) : '') +
     (stage === 'SNAGGING' ? snagGate(n) : '') +
     (canWrite && stage !== 'SUBMITTALS' ? '<h3 style="margin-top:14px">Set ' + esc(M.STAGE_TITLE[stage]) + '</h3>' +
     '<div class="stbtns"><button data-set="COMPLETED" style="background:var(--done)">✓ Completed</button><button data-set="PENDING" style="background:var(--pend)">Pending</button><button data-set="NOT_SUBMITTED" style="background:#fff">No request</button></div>' +
@@ -497,7 +513,7 @@ function renderSelBar() {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---------------- database ----------------
 const clean = o => JSON.parse(JSON.stringify(o));
-const KEEP = new Set(['id', 'no', 'rev', 't', 'act', 'vs', 'sd', 'dd', 'cd', 'rs', 'rr', 's', 'r', 'bic', 'cm', 'k', 'miss', 'fin']);
+const KEEP = new Set(['id', 'no', 'rev', 't', 'act', 'vs', 'sd', 'dd', 'cd', 'rs', 'rr', 's', 'r', 'bic', 'cm', 'k', 'miss', 'fin', 'wf']);
 const lines = s => [...new Set(String(s).split(/\n/).map(x => x.trim()).filter(Boolean))].join('\n');
 /** Keeps only what the page shows, so big logs stay light in the shared database. */
 function compactRec(r) { const o = {}; for (const k in r) { if (!KEEP.has(k)) continue; let v = r[k]; if (v == null || v === '') continue;
