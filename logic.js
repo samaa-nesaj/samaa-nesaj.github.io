@@ -255,14 +255,16 @@
       let wf = null, fin = 0;
       { const al = String(g('APPROVERS') || '').split(/\r?\n/), rl = String(rr || '').split(/\r?\n/);
         if (al.filter(x => x.trim()).length > 1) wf = al.map((a, i) => a.trim() ? [a.trim().replace(/\s*\(.*$/, ''), mapResponse((rl[i] || '').trim(), opts.responseMap)] : null).filter(Boolean); }
-      // The final approver (Eng. Makki by default) decides: approved by him = closed, otherwise still waiting.
-      const finalRe = new RegExp(opts.finalApprover || 'makki', 'i');
-      const fi = wf ? wf.findIndex(x => finalRe.test(x[0])) : -1;
-      if (fi >= 0 && st !== 'VOID' && st !== 'DRAFT') {
-        const fr = wf[fi][1];
-        if (fr === 'APPROVED' || fr === 'APPROVED_AS_NOTED') { st = 'CLOSED'; re = fr; fin = 1; }
-        else if (fr === 'REJECTED' || fr === 'REVISE_AND_RESUBMIT') { st = 'CLOSED'; re = fr; }
-        else if (!(st === 'CLOSED' && (re === 'REJECTED' || re === 'REVISE_AND_RESUBMIT'))) { st = 'OPEN'; re = 'PENDING'; }
+      // The deciding approver (Eng. Ahmed Ali, step 5) closes the request; a later return (Revise & Resubmit / Reject) reopens it.
+      const ki = keyApprover(wf);
+      if (ki >= 0 && st !== 'VOID' && st !== 'DRAFT') {
+        const ok = x => x === 'APPROVED' || x === 'APPROVED_AS_NOTED', bad = x => x === 'REJECTED' || x === 'REVISE_AND_RESUBMIT';
+        const later = wf.slice(ki + 1).map(x => x[1]); const kr = wf[ki][1];
+        const ret = later.find(bad);
+        if (ret) { st = 'CLOSED'; re = ret; }
+        else if (ok(kr) || later.some(ok)) { st = 'CLOSED'; re = ok(kr) ? kr : later.find(ok); fin = 1; }
+        else if (bad(kr)) { st = 'CLOSED'; re = kr; }
+        else if (st !== 'CLOSED') { st = 'OPEN'; re = 'PENDING'; }
       }
       if (st === 'UNMAPPED' && rs) unS.add(rs);
       if (re === 'UNMAPPED' && rr) unR.add(rr);
@@ -409,6 +411,9 @@
    */
   /** The 28 requests a villa needs approved before its Snag. ck = items the consultant ticked by hand {CODE:{at,by}}.
       An approved Snag closes every item. Uploaded WIR logs (optional) can also close or flag items. */
+  /** Whose approval closes a request: Eng. Ahmed Ali (step 5); workflows without him fall back to Eng. Ahmed Makki. */
+  const KEY_APPROVERS = [/^ahmed\s+ali$/i, /makki/i];
+  function keyApprover(wf) { if (!wf) return -1; for (const re of KEY_APPROVERS) { const i = wf.findIndex(x => re.test(String(x[0]).trim())); if (i >= 0) return i; } return -1; }
   function preSnag(subReqs, snagState, rules, ck) {
     rules = rules || {}; ck = ck || {};
     const okResp = r => r.r === 'APPROVED' || (r.r === 'APPROVED_AS_NOTED' && rules.approvedAsNotedIsComplete !== false) || (r.r === 'NONE' && rules.closedWithoutResponseIsComplete !== false);
@@ -432,7 +437,7 @@
     return {status, items, unmatched, closed, open: c('OPEN'), rejected: c('REJECTED'), todo: c('TODO'), missing: c('TODO'), total: items.length};
   }
 
-  const api = {PRE_SNAG, PRE_ITEMS, matchItems, preSnag,BLOCKS, TYPE_TOTALS, STAGES, STAGE_TITLE, STATES, STATE_TITLE, blockOf, villasOfBlock, pad2, normalizeDigits, parseVillas, normalizeSearch,
+  const api = {keyApprover, PRE_SNAG, PRE_ITEMS, matchItems, preSnag,BLOCKS, TYPE_TOTALS, STAGES, STAGE_TITLE, STATES, STATE_TITLE, blockOf, villasOfBlock, pad2, normalizeDigits, parseVillas, normalizeSearch,
     parseCommands, parseState, detectStage, FIELDS, matchHeader, findHeaderRow, autoMap, mapStatus, mapResponse, mkey, parseDate, identityKey, previewRequests,
     latest, derive, stats, ranges, aging, daysBetween};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MKA = api;

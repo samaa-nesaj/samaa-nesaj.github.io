@@ -408,10 +408,10 @@ const WF_ICON = {APPROVED: ['✓', '#1f6b31', '#dff1e2'], APPROVED_AS_NOTED: ['�
 /** Who has signed the request, and who it is waiting for (the final approver decides). */
 function wfLine(r) {
   if (!r.wf || !r.wf.length) return '';
-  const ok = r.wf.filter(x => WF_ICON[x[1]] && WF_ICON[x[1]][0] === '✓').length; const fin = r.wf.find(x => /makki/i.test(x[0]));
-  const wait = r.wf.find(x => !WF_ICON[x[1]]);
-  const head = r.fin ? 'Approved by Eng. ' + (fin ? fin[0] : '') + ' — closed' : (fin && !WF_ICON[fin[1]] ? 'Approved ' + ok + ' of ' + r.wf.length + (wait ? ' · waiting for ' + wait[0] : '') + ' · closes when ' + fin[0] + ' approves' : 'Approved ' + ok + ' of ' + r.wf.length);
-  return '<tr class="wfrow"><td></td><td colspan="5"><b>' + esc(head) + '</b><div class="wf">' + r.wf.map(([nm, rsp]) => { const x = WF_ICON[rsp] || ['…', '#64748B', '#eef1f5']; return '<span class="tag" style="color:' + x[1] + ';background:' + x[2] + (/makki/i.test(nm) ? ';outline:1.5px solid ' + x[1] : '') + '">' + x[0] + ' ' + esc(nm) + '</span>'; }).join('') + '</div></td></tr>';
+  const ok = r.wf.filter(x => WF_ICON[x[1]] && WF_ICON[x[1]][0] === '✓').length; const ki = M.keyApprover(r.wf); const key = ki >= 0 ? r.wf[ki][0] : '';
+  const wait = r.wf.find(x => !WF_ICON[x[1]]); const back = r.wf.slice(Math.max(ki, 0)).find(x => x[1] === 'REJECTED' || x[1] === 'REVISE_AND_RESUBMIT');
+  const head = back ? 'Returned by ' + back[0] + ' (' + (back[1] === 'REJECTED' ? 'rejected' : 'revise & resubmit') + ')' : r.fin ? 'Approved by ' + key + ' — done' : key ? 'Approved ' + ok + ' of ' + r.wf.length + (wait ? ' · waiting for ' + wait[0] : '') + ' · done when ' + key + ' approves' : 'Approved ' + ok + ' of ' + r.wf.length;
+  return '<tr class="wfrow"><td></td><td colspan="5"><b>' + esc(head) + '</b><div class="wf">' + r.wf.map(([nm, rsp], i) => { const x = WF_ICON[rsp] || ['…', '#64748B', '#eef1f5']; return '<span class="tag" style="color:' + x[1] + ';background:' + x[2] + (i === ki ? ';outline:1.5px solid ' + x[1] : '') + '">' + x[0] + ' ' + esc(nm) + '</span>'; }).join('') + '</div></td></tr>';
 }
 function wfBox(n) {
   const d = docs.get(n); const rq = M.latest((d && d.rq && d.rq[stage]) || []).filter(r => r.wf && r.wf.length);
