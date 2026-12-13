@@ -947,11 +947,11 @@ async function buildPage(live) {
   const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, bg, docs: [...docs.values()], meta, history: history.slice(0, 20)};
   let page = src.index;
   if (!live) page = page.replace(/<script src="https:\/\/cdnjs[^"]*"><\/script>/, '');
-  page = page.replace('<script src="config.js"><\/script>', '').replace('<script src="ghdb.js"><\/script>', '');
+  page = page.replace(/<script src="(config|ghdb)\.js(\?v=\w+)?"><\/script>/g, '');
   page = page.replace('src="samaa.png"', () => 'src="' + src.logo1 + '"').replace('src="bcc.png"', () => 'src="' + src.logo2 + '"')
-    .replace('<script src="fastxlsx.js"><\/script>', () => live ? '<script>' + safe(src.fast) + '<\/script>' : '')
-    .replace('<script src="logic.js"><\/script>', () => '<script>' + safe(src.logic) + '<\/script>')
-    .replace('<script src="app.js"><\/script>', () => '<script>' + (live ? 'window.__LIVE_COPY = true; window.__SRC = ' + js(src) + ';' : '') + 'window.__SNAPSHOT = ' + js(snap) + ';<\/script><script>' + safe(src.app) + '<\/script>');
+    .replace(/<script src="fastxlsx\.js(\?v=\w+)?"><\/script>/, () => live ? '<script>' + safe(src.fast) + '<\/script>' : '')
+    .replace(/<script src="logic\.js(\?v=\w+)?"><\/script>/, () => '<script>' + safe(src.logic) + '<\/script>')
+    .replace(/<script src="app\.js(\?v=\w+)?"><\/script>/, () => '<script>' + (live ? 'window.__LIVE_COPY = true; window.__SRC = ' + js(src) + ';' : '') + 'window.__SNAPSHOT = ' + js(snap) + ';<\/script><script>' + safe(src.app) + '<\/script>');
   if (!live) page = page.replace('<title>SAMAA Consultant Pro</title>', '<title>Nesaj Sadayem progress — ' + fmtD(todayLocal()) + '</title>');
   return page;
 }
