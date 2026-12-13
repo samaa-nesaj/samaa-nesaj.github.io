@@ -899,9 +899,14 @@ function renderReports(p) {
   $('xXlsx').onclick = () => { if (!window.XLSX) return toast('Excel writer did not load'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows()), 'Summary'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(statusRows()), 'Villa status'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(requestRows()), 'Requests'); const a = XLSX.write(wb, {type: 'array', bookType: 'xlsx'}); saveFile('SAMAA_Progress_' + todayLocal() + '.xlsx', new Blob([a], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); };
   $('xJson').onclick = () => { const j = JSON.stringify({format: 'mka-sync-1', exportedAt: nowIso(), project: 'Nesaj Sadayem', meta, villas: [...docs.values()]}); saveFile('SAMAA_Backup_' + todayLocal() + '.json', new Blob([j], {type: 'application/json'})); };
   $('xPng').onclick = exportPng; $('xHtml').onclick = exportStandalone;
-  if (!downloads) $('dlNote').textContent = 'File downloads are not available in this view; the summary can still be copied.';
+  if (!downloads && !gh && window.claude) $('dlNote').textContent = 'File downloads are not available in this view; the summary can still be copied.';
 }
 async function saveFile(name, blob, fallbackText) {
+  if (!downloads && (gh || !window.claude)) {
+    // Ordinary browser (own website): a normal download.
+    try { const url = URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob])); const el = document.createElement('a'); el.href = url; el.download = name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); toast('Downloaded: ' + name); } catch (e) { toast('Download not completed: ' + (e.message || e)); }
+    return;
+  }
   if (!downloads) { if (fallbackText) copy(fallbackText); else toast('Downloads are not available in this view'); return; }
   try { await downloads.save({filename: name, data: blob}); } catch (e) { toast('Download not completed: ' + (e.message || e)); }
 }
@@ -942,6 +947,7 @@ async function buildPage(live) {
   const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, bg, docs: [...docs.values()], meta, history: history.slice(0, 20)};
   let page = src.index;
   if (!live) page = page.replace(/<script src="https:\/\/cdnjs[^"]*"><\/script>/, '');
+  page = page.replace('<script src="config.js"><\/script>', '').replace('<script src="ghdb.js"><\/script>', '');
   page = page.replace('src="samaa.png"', () => 'src="' + src.logo1 + '"').replace('src="bcc.png"', () => 'src="' + src.logo2 + '"')
     .replace('<script src="fastxlsx.js"><\/script>', () => live ? '<script>' + safe(src.fast) + '<\/script>' : '')
     .replace('<script src="logic.js"><\/script>', () => '<script>' + safe(src.logic) + '<\/script>')
