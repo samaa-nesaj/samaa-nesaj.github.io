@@ -136,7 +136,15 @@ function clampView() {
 }
 function resize() { const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(window.devicePixelRatio || 1, 2.5); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (!fitted) fit(); else draw(); }
 function draw() { if (rafPending) return; rafPending = true; requestAnimationFrame(() => { rafPending = false; if (layout) { clampView(); drawScene(ctx, view, W, H, dpr, {interactive: true}); } }); }
-function matchesFilter(n) { if (!filter) return true; if (filter.set) return filter.set.has(n); return stateOf(n).state === filter.kind; }
+const isReturned = r => r.state === 'NOT_SUBMITTED' && !!r.rejected;
+function matchesFilter(n) { if (!filter) return true; if (filter.set) return filter.set.has(n); const r = stateOf(n);
+  if (filter.kind === 'RETURNED') return isReturned(r); if (filter.kind === 'NOT_SUBMITTED') return r.state === 'NOT_SUBMITTED' && !r.rejected; return r.state === filter.kind; }
+/** Who sent the villa's latest request back (Rejected / Revise & Resubmit). */
+function returnedBy(n) {
+  const d = docs.get(n); const rq = M.latest((d && d.rq && d.rq[stage]) || []);
+  for (const r of rq) { if (r.r !== 'REJECTED' && r.r !== 'REVISE_AND_RESUBMIT') continue; const ki = r.wf ? M.keyApprover(r.wf) : -1; const x = r.wf ? r.wf.slice(Math.max(ki, 0)).find(w => w[1] === 'REJECTED' || w[1] === 'REVISE_AND_RESUBMIT') || r.wf.find(w => w[1] === 'REJECTED' || w[1] === 'REVISE_AND_RESUBMIT') : null; return x ? x[0] : 'Procore'; }
+  return '';
+}
 function drawScene(c, vw, w, h, ratio, o) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w * ratio, h * ratio);
   c.setTransform(vw.s * ratio, 0, 0, vw.s * ratio, vw.x * ratio, vw.y * ratio);
@@ -272,9 +280,12 @@ function renderStats() {
   const scope = blockFocus ? 'Block ' + M.pad2(blockFocus) : 'all blocks';
   const tile = (cls, kind, val, label) => '<button class="ct ' + cls + '" data-k="' + kind + '" aria-pressed="' + (!!filter && filter.kind === kind) + '"><b>' + val + '</b><span>' + label + '</span></button>';
   const prev = [...document.querySelectorAll('#counts .ct b')].map(b => +b.textContent || 0);
-  $('counts').innerHTML = tile('c', 'COMPLETED', s.completed, 'Completed') + tile('p', 'PENDING', s.pending, 'Pending inspection') + tile('n', 'NOT_SUBMITTED', s.notSubmitted, 'No request');
-  if (prev.length === 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const bs = [...document.querySelectorAll('#counts .ct b')], to = [s.completed, s.pending, s.notSubmitted], t0 = performance.now();
+  const ret = scopeVillas().filter(n => isReturned(stateOf(n))); const mine = ret.filter(n => /^ahmed\s+ali$/i.test(returnedBy(n))).length;
+  const noReq = s.notSubmitted - ret.length;
+  $('counts').innerHTML = tile('c', 'COMPLETED', s.completed, 'Completed') + tile('p', 'PENDING', s.pending, 'Pending inspection') +
+    tile('r', 'RETURNED', ret.length, 'Rejected / Revise & resubmit' + (mine ? ' · ' + mine + ' by you' : '')) + tile('n', 'NOT_SUBMITTED', noReq, 'No request');
+  if (prev.length === 4 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const bs = [...document.querySelectorAll('#counts .ct b')], to = [s.completed, s.pending, ret.length, noReq], t0 = performance.now();
     const step = t => { const k = Math.min(1, (t - t0) / 450), e = 1 - (1 - k) ** 3; bs.forEach((b, i) => { b.textContent = Math.round(prev[i] + (to[i] - prev[i]) * e); }); if (k < 1) requestAnimationFrame(step); };
     if (to.some((v, i) => v !== prev[i])) requestAnimationFrame(step);
   }
@@ -315,10 +326,14 @@ function renderFilterBar() {
   const vs = scopeVillas().filter(matchesFilter);
   let extra = '';
   if (filter.kind === 'NOT_SUBMITTED') {
-    const ins = vs.filter(n => stateOf(n).insufficient).length, rej = vs.filter(n => stateOf(n).rejected).length, man = vs.filter(n => stateOf(n).manual).length;
-    extra = '<div class="muted" style="margin-top:4px">' + ins + ' no data imported · ' + rej + ' rejected, awaiting resubmission · ' + man + ' set by hand</div>';
+    const ins = vs.filter(n => stateOf(n).insufficient).length, man = vs.filter(n => stateOf(n).manual).length;
+    extra = '<div class="muted" style="margin-top:4px">' + ins + ' no data imported · ' + man + ' set by hand</div>';
   }
-  const title = filter.set ? filter.label : M.STATE_TITLE[filter.kind];
+  if (filter.kind === 'RETURNED') {
+    const by = {}; for (const n of vs) { const w = returnedBy(n) || 'Procore'; (by[w] = by[w] || []).push(n); }
+    extra = '<div class="muted" style="margin-top:4px">' + Object.entries(by).map(([w, l]) => 'Returned by ' + esc(w) + ': ' + esc(M.ranges(l))).join(' · ') + '</div>';
+  }
+  const title = filter.set ? filter.label : filter.kind === 'RETURNED' ? 'Rejected / Revise & resubmit' : M.STATE_TITLE[filter.kind];
   fb.innerHTML = '<b>' + vs.length + '</b> ' + esc(title) + ': <span>' + esc(M.ranges(vs)) + '</span> <button class="btn" id="fCopy">Copy</button> <button class="btn" id="fClear">Clear</button>' + extra;
   fb.classList.remove('hidden');
   $('fClear').onclick = () => { filter = null; renderStats(); draw(); };

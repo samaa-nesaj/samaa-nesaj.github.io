@@ -106,7 +106,8 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 </section>
 
 <style>
-.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+@media(max-width:700px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ct{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:start;min-height:64px}
 .ct b{display:block;font:700 clamp(22px,3.4vw,30px)/1.1 "Inter Tight",Inter,sans-serif}
 .ct span{font-size:12.5px;color:var(--mute)}
@@ -240,7 +241,7 @@ details summary{cursor:pointer;padding:6px 0;font-weight:600}
 .counts{gap:10px}
 .ct{border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(20,30,20,.04);display:flex;flex-direction:column;justify-content:center}
 .ct b{font-size:clamp(26px,3.6vw,34px);letter-spacing:-.5px}
-.ct.n b{color:var(--mute)}
+.ct.n b{color:var(--mute)}.ct.r b{color:light-dark(#B3261E,#F28B82)}
 .ct[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
 .prog{margin-top:10px}
 .track{height:10px}
@@ -265,6 +266,6 @@ details summary{cursor:pointer;padding:6px 0;font-weight:600}
 <script src="ghdb.js?v=a0c84ddf"></script>
 <script src="fastxlsx.js?v=a0bc0e72"></script>
 <script src="logic.js?v=06fc63bd"></script>
-<script src="app.js?v=985d88ba"></script>
+<script src="app.js?v=567f9857"></script>
 </body>
 </html>
