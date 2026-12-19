@@ -654,11 +654,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('mo
 
 // ---------------- sections ----------------
 const SECS = [['import', 'Import file'], ['requests', 'Requests'], ['blocks', 'Blocks'], ['reports', 'Reports'], ['history', 'History & settings']];
-function renderSecNav() { $('secnav').innerHTML = SECS.filter(([k]) => canWrite || k !== 'import').map(([k, t]) => '<button role="tab" data-sec="' + k + '" aria-selected="' + (k === curSec) + '">' + t + '</button>').join(''); }
+function renderSecNav() { $('secnav').innerHTML = SECS.filter(([k]) => canWrite || (k !== 'import' && k !== 'history')).map(([k, t]) => '<button role="tab" data-sec="' + k + '" aria-selected="' + (k === curSec) + '">' + t + '</button>').join(''); }
 $('secnav').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) switchSec(b.dataset.sec); });
 function switchSec(k) { curSec = k; store.set('sec', k); renderSecNav(); renderSection(); }
 function renderSection() {
   const p = $('panels');
+  if (!canWrite && (curSec === 'import' || curSec === 'history')) curSec = 'requests';
   if (curSec === 'import') renderImport(p);
   else if (curSec === 'requests') { if (!$('rq')) renderRequestsShell(p); renderRequests(); }
   else if (curSec === 'blocks') renderBlocks(p);
@@ -1092,7 +1093,7 @@ async function renderBundle() {
 function applyAccess() {
   document.body.classList.toggle('readonly', !canWrite);
   $('roBadge').classList.toggle('hidden', canWrite);
-  if (!canWrite) { selectMode = false; selection.clear(); $('bSel').setAttribute('aria-pressed', 'false'); renderSelBar(); if (curSec === 'import') curSec = 'requests'; }
+  if (!canWrite) { selectMode = false; selection.clear(); $('bSel').setAttribute('aria-pressed', 'false'); renderSelBar(); if (curSec === 'import' || curSec === 'history') curSec = 'requests'; }
   $('cmd').placeholder = canWrite ? 'Villa no. or update, e.g. Snagging done 48-55' : 'Villa no., e.g. 53';
   renderSecNav(); renderSection(); if (selected) renderSheet();
 }
