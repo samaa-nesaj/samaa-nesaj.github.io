@@ -77,6 +77,30 @@
     for (const t of [map, bump]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
     return {map, bump};
   }
+  /** Wall pictures: desert dunes, Jeddah corniche, the project master plan, a safety poster; plus a whiteboard. */
+  function artTextures() {
+    const mk = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new T.CanvasTexture(cv); t.anisotropy = 4; return t; };
+    const dunes = mk(330, 225, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f6a04d'); g.addColorStop(0.55, '#fcd9a4'); g.addColorStop(1, '#e9b26f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#fff3d6'; c.beginPath(); c.arc(w * 0.72, h * 0.38, 24, 0, 7); c.fill();
+      [['#d98b45', 0.62], ['#c47534', 0.72], ['#a85f28', 0.84]].forEach(([col, y]) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h * y); c.bezierCurveTo(w * 0.3, h * (y - 0.12), w * 0.6, h * (y + 0.08), w, h * (y - 0.05)); c.lineTo(w, h); c.fill(); });
+      c.strokeStyle = '#4a2c14'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.22, h * 0.78); c.quadraticCurveTo(w * 0.25, h * 0.55, w * 0.21, h * 0.42); c.stroke();
+      c.fillStyle = '#4a2c14'; for (let i = 0; i < 7; i++) { c.save(); c.translate(w * 0.21, h * 0.42); c.rotate(-2.6 + i * 0.75); c.beginPath(); c.ellipse(22, 0, 24, 5, 0, 0, 7); c.fill(); c.restore(); } });
+    const city = mk(330, 225, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2b4a'); g.addColorStop(0.6, '#3d6f9e'); g.addColorStop(1, '#1d4e74'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#0b1b2c'; let x = 0; while (x < w) { const bw = 14 + Math.random() * 26, bh = 30 + Math.random() * 90; c.fillRect(x, h * 0.72 - bh, bw, bh); x += bw + 2; }
+      c.fillStyle = 'rgba(255,214,140,.8)'; for (let i = 0; i < 160; i++) c.fillRect(Math.random() * w, h * 0.72 - Math.random() * 100, 2, 2);
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3; c.beginPath(); c.moveTo(w * 0.8, h * 0.72); c.lineTo(w * 0.8, h * 0.1); c.stroke(); // fountain
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(0, h * 0.74, w, h * 0.26); });
+    const plan = mk(330, 225, (c, w, h) => { c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2C4428'; c.lineWidth = 2;
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) { c.fillStyle = ['#A4D6AC', '#F4A259', '#ffffff'][(r * 9 + i) % 3]; c.fillRect(20 + i * 22, 30 + r * 34, 18, 26); c.strokeRect(20 + i * 22, 30 + r * 34, 18, 26); }
+      c.beginPath(); c.arc(w * 0.95, h * 1.05, 120, Math.PI, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(w * 0.95, h * 1.05, 95, Math.PI, Math.PI * 1.5); c.stroke();
+      c.fillStyle = '#2C4428'; c.font = '700 18px Inter, Arial'; c.fillText('NESAJ SADAYEM', 20, h - 18); c.font = '12px Inter, Arial'; c.fillText('Master plan · 352 villas', 20, h - 4); });
+    const safety = mk(225, 330, (c, w, h) => { c.fillStyle = '#ffd200'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.fillRect(0, 0, w, 60); c.fillStyle = '#ffd200'; c.font = '800 30px Inter, Arial'; c.textAlign = 'center'; c.fillText('SAFETY', w / 2, 42);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(w / 2, 165, 62, Math.PI, 0); c.fill(); c.fillRect(w / 2 - 80, 160, 160, 14); c.fillStyle = '#111'; c.font = '700 24px Inter, Arial'; c.fillText('FIRST', w / 2, 230); c.font = '600 15px Inter, Arial'; c.fillText('Helmet · Vest · Boots', w / 2, 262); c.fillText('السلامة أولاً', w / 2, 292); });
+    const board = mk(390, 255, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1e5aa8'; c.lineWidth = 3; c.font = '600 20px Inter, Arial'; c.fillStyle = '#1e5aa8'; c.fillText('Snag plan – this week', 18, 34);
+      c.lineWidth = 2; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(22, 64 + i * 34); c.lineTo(36, 64 + i * 34); c.stroke(); c.fillStyle = '#333'; c.font = '16px Inter, Arial'; c.fillText(['Block 14 · 26 villas', 'Block 9 · resubmit', 'Desnag walk – Thu', 'Handover list', 'Procore update'][i], 44, 70 + i * 34); }
+      c.strokeStyle = '#c0392b'; c.beginPath(); c.arc(320, 150, 40, 0, 7); c.stroke(); c.fillStyle = '#c0392b'; c.font = '700 26px Inter, Arial'; c.fillText('82%', 297, 159); });
+    return [dunes, city, plan, safety, board];
+  }
   function meshTex() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.strokeStyle = '#9aa3ab'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(0, 0); c.lineTo(64, 64); c.moveTo(64, 0); c.lineTo(0, 64); c.moveTo(32, -32); c.lineTo(96, 32); c.moveTo(-32, 32); c.lineTo(32, 96); c.moveTo(32, 96); c.lineTo(96, 32); c.moveTo(-32, 32); c.lineTo(32, -32); c.stroke();
@@ -123,29 +147,48 @@
     g.add(box(0.45, 0.15, 0.35, st.M.white, 0.35, H0 + 0.8, -2.65)); g.add(box(0.45, 0.6, 0.03, st.M.mirror, 0.35, H0 + 1.25, -2.83));
     g.add(box(0.3, 1.1, 0.3, st.M.cooler, 1.5, H0, 2.5)); // water cooler in the lobby
     // two engineers' desks in each office: laptop + 3 chairs each
-    for (const ox of [-4.0, 4.0]) for (const dx of [-1.0, 1.0]) inst.push({x: ox + dx, z: -1.55, ry: 0});
+    // each office: two desks in opposite corners (clear of the door), engineer's chair against the wall
+    inst.push({x: -2.78, z: -1.95, ry: 0}, {x: -5.15, z: 1.95, ry: Math.PI}, {x: 2.67, z: -1.95, ry: 0}, {x: 5.15, z: 1.95, ry: Math.PI});
+    // doors: both offices, kitchen and WC (frames + leaves, slightly open)
+    const inDoor = (px, pz, w, ry, open) => { const d = new T.Group(); d.position.set(px, H0, pz); d.rotation.y = ry; g.add(d);
+      d.add(box(0.08, 2.15, 0.14, st.M.frame, 0, 0, 0)); d.add(box(0.08, 2.15, 0.14, st.M.frame, w, 0, 0)); d.add(box(w + 0.08, 0.1, 0.14, st.M.frame, w / 2, 2.1, 0));
+      const h = new T.Group(); h.position.set(0.04, 0, 0); h.rotation.y = open; d.add(h); h.add(box(w - 0.1, 2.05, 0.045, st.M.innerDoor, (w - 0.1) / 2 + 0.02, 0, 0)); h.add(box(0.12, 0.03, 0.05, st.M.steel, w - 0.22, 1.0, 0.05)); };
+    inDoor(-1.93, 1.6, 1.12, Math.PI / 2, -0.5); inDoor(1.82, 2.72, 1.12, -Math.PI / 2, -0.5);
+    inDoor(-1.77, 0.01, 0.92, 0, 0.45); inDoor(0.8, 0.01, 0.88, 0, 0.45);
+    // framed pictures and a whiteboard on the office walls
+    const pic = (px, pz, ry, w, h, m) => { const f = box(w + 0.1, h + 0.1, 0.03, st.M.picFrame, 0, 0, 0); const p = new T.Group(); p.position.set(px, H0 + 1.55 - (h + 0.1) / 2, pz); p.rotation.y = ry; p.add(f); const art = new T.Mesh(new T.PlaneGeometry(w, h), m); art.position.set(0, (h + 0.1) / 2, 0.02); p.add(art); g.add(p); };
+    const arts = st.arts, k0 = (u.x * 7 + u.z * 3) | 0;
+    for (const s of [-1, 1]) {
+      pic(s * 5.93, -1.85, -s * Math.PI / 2, 1.0, 0.68, arts[(k0 + (s > 0 ? 1 : 0)) & 3]);   // outer side wall
+      pic(s * 5.35, -2.83, 0, 0.85, 0.58, arts[(k0 + (s > 0 ? 3 : 2)) & 3]);                // back wall
+      pic(s * 1.98 + (s > 0 ? -0.05 : 0.05) * -1, -0.9, s * Math.PI / 2 * -1 + Math.PI, 1.3, 0.85, st.arts[4]); // whiteboard on the partition
+    }
     g.position.set(u.x, 0, u.z); g.rotation.y = (u.rot || 0) * Math.PI / 180;
     const info = {title: co.name, text: 'Office caravan: 2 offices (2 engineers’ desks each, laptop and 3 chairs per desk), kitchen next to the left office, WC next to the right office.'};
     g.traverse(m => { if (m.isMesh) m.userData.info = info; });
     return g;
   }
   function furnish(S, desks) {
-    // desks are in caravan-local coordinates; instanced for speed
+    // desks are in caravan-local coordinates (x, z, ry); everything is instanced for speed
     const n = desks.length; const mk = (geo, m, count) => { const im = new T.InstancedMesh(geo, m, count); im.castShadow = true; im.receiveShadow = true; S.add(im); return im; };
-    const top = mk(new T.BoxGeometry(1.4, 0.05, 0.7), st.M.desk, n), pan = mk(new T.BoxGeometry(1.36, 0.68, 0.04), st.M.deskPanel, n);
+    const top = mk(new T.BoxGeometry(1.4, 0.05, 0.7), st.M.desk, n), pan = mk(new T.BoxGeometry(1.36, 0.66, 0.04), st.M.deskPanel, n), side = mk(new T.BoxGeometry(0.04, 0.72, 0.66), st.M.deskPanel, n * 2);
     const lb = mk(new T.BoxGeometry(0.34, 0.02, 0.24), st.M.dark, n), ls = mk(new T.BoxGeometry(0.34, 0.22, 0.015), st.M.screen, n);
     const seat = mk(new T.BoxGeometry(0.46, 0.08, 0.46), st.M.chair, n * 3), back = mk(new T.BoxGeometry(0.46, 0.5, 0.06), st.M.chair, n * 3), post = mk(new T.CylinderGeometry(0.03, 0.03, 0.42, 6), st.M.steel, n * 3);
-    const o = new T.Object3D(), w = new T.Matrix4(); let k = 0, c = 0;
-    const put = (im, i, x, y, z, ry, rx) => { o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, 0); o.updateMatrix(); w.multiplyMatrices(desks[k].parent, o.matrix); im.setMatrixAt(i, w); };
-    for (k = 0; k < n; k++) {
-      const d = desks[k]; const y0 = 0.45;
-      put(top, k, d.x, y0 + 0.74, d.z); put(pan, k, d.x, y0 + 0.38, d.z - 0.3);
-      put(lb, k, d.x, y0 + 0.78, d.z + 0.05); put(ls, k, d.x, y0 + 0.9, d.z - 0.07, 0, -0.25);
-      for (const [cx, cz, ry] of [[0, -0.75, 0], [-0.38, 0.75, Math.PI], [0.38, 0.75, Math.PI]]) {
-        put(seat, c, d.x + cx, y0 + 0.46, d.z + cz, ry); put(back, c, d.x + cx, y0 + 0.75, d.z + cz + (ry ? 0.22 : -0.22), ry); put(post, c, d.x + cx, y0 + 0.21, d.z + cz); c++;
+    const o = new T.Object3D(), Md = new T.Matrix4(), Mc = new T.Matrix4(), w = new T.Matrix4(), loc = new T.Matrix4();
+    const mat4 = (x, y, z, ry, rx) => { o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, 0); o.updateMatrix(); return o.matrix.clone(); };
+    const put = (im, i, base, x, y, z, ry, rx) => { w.multiplyMatrices(base, mat4(x, y, z, ry, rx)); im.setMatrixAt(i, w); };
+    let c = 0;
+    for (let k = 0; k < n; k++) {
+      const d = desks[k]; Md.multiplyMatrices(d.parent, mat4(d.x, 0.45, d.z, d.ry));
+      put(top, k, Md, 0, 0.74, 0); put(pan, k, Md, 0, 0.38, 0.31); put(side, 2 * k, Md, -0.68, 0.37, 0); put(side, 2 * k + 1, Md, 0.68, 0.37, 0);
+      put(lb, k, Md, 0, 0.78, -0.05); put(ls, k, Md, 0, 0.9, 0.08, 0, 0.25);
+      // engineer's chair behind the desk; two visitors' chairs in front, facing each other
+      for (const [cx, cz, cry] of [[0, -0.78, 0], [-0.55, 0.98, Math.PI / 2], [0.55, 0.98, -Math.PI / 2]]) {
+        Mc.multiplyMatrices(Md, mat4(cx, 0, cz, cry));
+        put(seat, c, Mc, 0, 0.46, 0); put(back, c, Mc, 0, 0.75, -0.22); put(post, c, Mc, 0, 0.21, 0); c++;
       }
     }
-    for (const im of [top, pan, lb, ls, seat, back, post]) im.instanceMatrix.needsUpdate = true;
+    for (const im of [top, pan, side, lb, ls, seat, back, post]) im.instanceMatrix.needsUpdate = true;
   }
   function car(color) {
     const g = new T.Group(); const body = mat(color, {roughness: 0.3, metalness: 0.45}), glassC = mat('#1f2a35', {roughness: 0.12, metalness: 0.6}), tyre = mat('#16191c'), rim = mat('#b8bec4', {metalness: 0.7, roughness: 0.3});
@@ -223,7 +266,8 @@
     st.M = {wall: new T.MeshStandardMaterial({color: '#ffffff', map: clad, roughness: 0.7}), frame: mat('#E2E5E8', {roughness: 0.5}), lamp: mat('#f3f4f6', {emissive: new T.Color('#000')}), inner: mat('#ECEBE6'), roof: mat('#C9CED4'), skirt: mat('#7D858D'), floor: mat('#C7B9A3'), glass: mat('#2E4A63', {roughness: 0.2, metalness: 0.4}),
       door: mat('#7a5a3c'), step: mat('#B8BBBE'), counter: mat('#d9d2c3'), steel: mat('#9aa3ab', {metalness: 0.6, roughness: 0.4}), fridge: mat('#eceff1'), dark: mat('#2a2f35'),
       white: mat('#fafafa', {roughness: 0.3}), mirror: mat('#a9c3d6', {metalness: 0.6, roughness: 0.1}), cooler: mat('#e8f1f8'), desk: mat('#B9895B'), deskPanel: mat('#9c7048'),
-      chair: mat('#26303a'), screen: mat('#1b2836', {emissive: new T.Color('#0b2540')})};
+      chair: mat('#26303a'), screen: mat('#1b2836', {emissive: new T.Color('#0b2540')}), innerDoor: mat('#c9a77c', {roughness: 0.6}), picFrame: mat('#3a3027', {roughness: 0.5})};
+    st.arts = artTextures().map(t => new T.MeshStandardMaterial({map: t, roughness: 0.55}));
     st.roofs = [];
     // ground: sand outside, gravel inside the fence
     const sand = gravelTex('#D8CBAE', 900); sand.repeat.set(90, 90);
@@ -294,10 +338,6 @@
         const c = car(colors[ci++ % colors.length]); c.position.set(b.x, 0.04, b.z); c.rotation.y = b.ry; S.add(c);
       });
     }
-    // shared access road from the B01 road to both gates (compacted, darker gravel)
-    const roadM = new T.MeshStandardMaterial({color: '#efe4cf', map: sn.map, bumpMap: sn.bump, bumpScale: 0.02, roughness: 1});
-    for (const q of [[[-24.5, Z1 + 7], [24.5, Z1 + 7], [24.5, Z1 + 13], [-24.5, Z1 + 13]], [[5, Z1 + 13], [12, Z1 + 13], [12, Z1 + 50], [5, Z1 + 50]], [[-24.5, Z1], [-17.5, Z1], [-17.5, Z1 + 13], [-24.5, Z1 + 13]], [[17.5, Z1], [24.5, Z1], [24.5, Z1 + 13], [17.5, Z1 + 13]]]) flat(q, roadM, 0.05);
-    for (let z = Z1 + 17; z < Z1 + 50; z += 6) for (const x of [2.5, 14.5]) { const p = palm(); p.position.set(x, 0, z); p.rotation.y = z; S.add(p); }
     // caravans: two U-shapes (3 along the back, 2 on each side), Nesaj on the left wing
     const desks = [];
     for (const u of data.land.offices.units) {
@@ -324,7 +364,7 @@
     st.movers = yards.map((Y, i) => {
       const fb = st.free.filter(b => b.ux === Y.ux); const b = fb[Math.floor(fb.length / 2)] || {x: Y.ux, z: -8, ry: Math.PI};
       const ent = [b.x - Math.sin(b.ry) * 6, b.z - Math.cos(b.ry) * 6];
-      const path = [[8.5, Z1 + 54], [8.5, Z1 + 10], [Y.ux, Z1 + 10], [Y.ux, Z1 + 3], [Y.ux, Z1 - 4], [Y.ux, Math.max(ent[1], -6)], ent, [b.x, b.z]];
+      const path = [[Y.ux, Z1 + 40], [Y.ux, Z1 + 3], [Y.ux, Z1 - 4], [Y.ux, Math.max(ent[1], -6)], ent, [b.x, b.z]];
       const m = car(i ? '#F1F1F1' : '#2F5D8A'); S.add(m);
       const hl = new T.SpotLight('#fff6d8', 0, 40, 0.5, 0.5); hl.position.set(0, 1, 2); hl.target.position.set(0, 0, 12); m.add(hl); m.add(hl.target);
       return {m, hl, path, off: i * 17, ux: Y.ux};
