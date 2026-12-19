@@ -43,10 +43,39 @@
   const inPoly = (x, z, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
 
   // ---------- textures ----------
-  function gravelTex(base, n) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); c.fillStyle = base; c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < (n || 2600); i++) { const v = 150 + Math.random() * 90 | 0; c.fillStyle = 'rgba(' + v + ',' + (v - 6) + ',' + (v - 16) + ',' + (0.35 + Math.random() * 0.5).toFixed(2) + ')'; const r = Math.random() * 1.6 + 0.4; c.beginPath(); c.arc(Math.random() * 256, Math.random() * 256, r, 0, 7); c.fill(); }
-    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+  function gravelTex(base, n, size, smooth) {
+    const N = size || 256; const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); c.fillStyle = base; c.fillRect(0, 0, N, N);
+    for (let i = 0; i < (n || 2600); i++) {
+      const v = smooth ? 175 + Math.random() * 50 | 0 : 120 + Math.random() * 120 | 0; const r = smooth ? Math.random() * 0.9 + 0.3 : Math.random() * 1.9 + 0.5;
+      c.fillStyle = 'rgba(' + v + ',' + (v - 5) + ',' + (v - (smooth ? 4 : 18)) + ',' + (smooth ? 0.25 : 0.35 + Math.random() * 0.55).toFixed(2) + ')';
+      c.beginPath(); c.ellipse(Math.random() * N, Math.random() * N, r, r * (0.6 + Math.random() * 0.5), Math.random() * 3, 0, 7); c.fill();
+      if (!smooth && Math.random() < 0.25) { c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(Math.random() * N, Math.random() * N, r * 0.4, 0, 7); c.fill(); }
+    }
+    if (smooth) { c.strokeStyle = 'rgba(120,120,115,.35)'; c.lineWidth = 1; for (let k = 0; k <= N; k += N / 4) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, N); c.moveTo(0, k); c.lineTo(N, k); c.stroke(); } }
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
+  }
+  /** Crushed stone (sin / bahs): angular stones in mixed greys and beiges, with a matching bump map for relief. */
+  function stoneTex() {
+    const N = 1024; const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = N; return cv; };
+    const cv = mk(), bv = mk(); const c = cv.getContext('2d'), b = bv.getContext('2d');
+    c.fillStyle = '#8f877a'; c.fillRect(0, 0, N, N); b.fillStyle = '#202020'; b.fillRect(0, 0, N, N);
+    const tones = [[196, 190, 178], [176, 170, 160], [210, 204, 192], [160, 156, 150], [188, 176, 156], [222, 216, 205], [140, 136, 130], [200, 186, 162]];
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const stone = (x, y, r) => {
+      const k = 5 + (rnd() * 3 | 0), rot = rnd() * 6.28, pts = [];
+      for (let i = 0; i < k; i++) { const a = rot + i / k * 6.28 + (rnd() - 0.5) * 0.7, rr = r * (0.65 + rnd() * 0.45); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * (0.7 + rnd() * 0.4)]); }
+      const tn = tones[rnd() * tones.length | 0], v = (rnd() - 0.5) * 22;
+      const path = ctx => { ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); };
+      // shadow, body, lit edge
+      c.save(); c.translate(r * 0.18, r * 0.22); path(c); c.fillStyle = 'rgba(40,36,30,.45)'; c.fill(); c.restore();
+      path(c); c.fillStyle = 'rgb(' + (tn[0] + v | 0) + ',' + (tn[1] + v | 0) + ',' + (tn[2] + v | 0) + ')'; c.fill();
+      c.save(); path(c); c.clip(); c.translate(-r * 0.25, -r * 0.3); path(c); c.lineWidth = r * 0.35; c.strokeStyle = 'rgba(255,255,255,.28)'; c.stroke(); c.restore();
+      path(b); const g = b.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r * 1.1); g.addColorStop(0, '#f0f0f0'); g.addColorStop(1, '#5a5a5a'); b.fillStyle = g; b.fill();
+    };
+    for (let i = 0; i < 16000; i++) { const x = rnd() * N, y = rnd() * N, r = 3 + rnd() * rnd() * 9; for (const dx of [0, -N, N]) for (const dy of [0, -N, N]) if (x + dx > -15 && x + dx < N + 15 && y + dy > -15 && y + dy < N + 15) stone(x + dx, y + dy, r); }
+    const map = new T.CanvasTexture(cv), bump = new T.CanvasTexture(bv);
+    for (const t of [map, bump]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
+    return {map, bump};
   }
   function meshTex() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.strokeStyle = '#9aa3ab'; c.lineWidth = 3;
@@ -71,11 +100,20 @@
     W(-1.98, -1.88, -2.9, 1.55, inner); W(-1.98, -1.88, 2.77, 2.9, inner); W(1.77, 1.87, -2.9, 1.55, inner); W(1.77, 1.87, 2.77, 2.9, inner);
     W(-0.11, -0.01, -2.9, 0.01, inner); W(-1.93, -1.77, -0.04, 0.06, inner); W(-0.85, 0.8, -0.04, 0.06, inner); W(1.68, 1.82, -0.04, 0.06, inner);
     // windows
-    const win = (x, z, w, h, y, side) => { const m = new T.Mesh(new T.BoxGeometry(side ? 0.06 : w, h, side ? w : 0.06), glass); m.position.set(x, H0 + y, z); g.add(m); st.windows.push(m); };
+    const win = (x, z, w, h, y, side) => {
+      const fr = new T.Mesh(new T.BoxGeometry(side ? 0.05 : w + 0.14, h + 0.14, side ? w + 0.14 : 0.05), st.M.frame); fr.position.set(x, H0 + y, z); g.add(fr);
+      const m = new T.Mesh(new T.BoxGeometry(side ? 0.07 : w, h, side ? w : 0.07), glass); m.position.set(x, H0 + y, z); g.add(m); st.windows.push(m);
+      const mu = new T.Mesh(new T.BoxGeometry(side ? 0.09 : 0.05, h, side ? 0.05 : 0.09), st.M.frame); mu.position.set(x, H0 + y, z); g.add(mu); };
     for (const s of [-1, 1]) { win(s * 4, 2.93, 1.6, 1.1, 1.5); win(s * 4, -2.93, 1.6, 1.1, 1.5); win(s * 6.03, 0, 1.4, 1.1, 1.5, true); }
     win(-0.95, -2.93, 0.8, 0.5, 2.0); win(0.95, -2.93, 0.5, 0.4, 2.2);
+    for (const s of [-1, 1]) { g.add(box(0.85, 0.58, 0.32, st.M.white, s * 4.6, H0 + 1.0, -3.12)); const fan = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.02, 18), st.M.dark); fan.rotation.x = Math.PI / 2; fan.position.set(s * 4.6 - 0.12, H0 + 1.29, -3.29); g.add(fan); g.add(box(0.5, 0.06, 0.06, st.M.steel, s * 4.6, H0 + 0.95, -2.98)); }
+    g.add(box(12.3, 0.12, 0.12, st.M.roof, 0, H0 + WH + 0.04, 3.08)); g.add(box(12.3, 0.12, 0.12, st.M.roof, 0, H0 + WH + 0.04, -3.08)); // gutters
     // entrance door (open), steps and a small canopy
-    const door = box(0.9, 2.1, 0.05, st.M.door, 0, H0, 0); door.position.set(-0.05 + 0.45 * Math.cos(1.1), H0 + 1.05, 2.9 + 0.45 * Math.sin(1.1)); door.rotation.y = -1.1; g.add(door);
+    const doorM = st.M['door' + u.co] || (st.M['door' + u.co] = mat(co.band, {roughness: 0.5}));
+    g.add(box(0.1, 2.25, 0.16, st.M.frame, -0.54, H0, 2.92)); g.add(box(0.1, 2.25, 0.16, st.M.frame, 0.51, H0, 2.92)); g.add(box(1.15, 0.12, 0.16, st.M.frame, -0.015, H0 + 2.2, 2.92));
+    const dp = new T.Group(); dp.position.set(-0.48, H0, 2.96); dp.rotation.y = 0.55; g.add(dp);
+    const leaf = box(0.92, 2.15, 0.05, doorM, 0.46, 0, 0); dp.add(leaf); const hd = box(0.14, 0.03, 0.06, st.M.steel, 0.82, 1.0, 0.05); dp.add(hd);
+    const lamp = new T.Mesh(new T.BoxGeometry(0.35, 0.12, 0.16), st.M.lamp); lamp.position.set(0, H0 + 2.48, 3.0); g.add(lamp);
     g.add(box(1.6, 0.22, 1.2, st.M.step, 0, 0, 3.5)); g.add(box(1.6, 0.22, 0.6, st.M.step, 0, 0.22, 3.2));
     g.add(box(2.2, 0.08, 1.3, st.M.roof, 0, H0 + 2.35, 3.5));
     // kitchen (next to the left office) and WC (next to the right office)
@@ -110,13 +148,64 @@
     for (const im of [top, pan, lb, ls, seat, back, post]) im.instanceMatrix.needsUpdate = true;
   }
   function car(color) {
-    const g = new T.Group(); const body = mat(color, {roughness: 0.35, metalness: 0.4});
-    g.add(box(1.8, 0.7, 4.4, body, 0, 0.3, 0)); g.add(box(1.6, 0.6, 2.3, mat('#2c3a46', {roughness: 0.2, metalness: 0.5}), 0, 1.0, -0.2));
-    for (const [x, z] of [[-0.8, 1.4], [0.8, 1.4], [-0.8, -1.4], [0.8, -1.4]]) { const w = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 0.25, 14), mat('#1b1f24')); w.rotation.z = Math.PI / 2; w.position.set(x, 0.34, z); g.add(w); }
+    const g = new T.Group(); const body = mat(color, {roughness: 0.3, metalness: 0.45}), glassC = mat('#1f2a35', {roughness: 0.12, metalness: 0.6}), tyre = mat('#16191c'), rim = mat('#b8bec4', {metalness: 0.7, roughness: 0.3});
+    g.add(box(1.82, 0.5, 4.5, body, 0, 0.32, 0));                         // lower body
+    g.add(box(1.7, 0.12, 1.2, body, 0, 0.82, 1.45)); g.add(box(1.7, 0.1, 0.9, body, 0, 0.82, -1.75)); // bonnet, boot
+    const cab = new T.Mesh(new T.BoxGeometry(1.62, 0.56, 2.2), glassC); cab.position.set(0, 1.1, -0.2); g.add(cab);
+    g.add(box(1.66, 0.07, 1.9, body, 0, 1.38, -0.25));                     // roof
+    for (const s of [-1, 1]) { g.add(box(0.06, 0.5, 0.08, body, s * 0.8, 0.84, 0.88)); g.add(box(0.06, 0.5, 0.08, body, s * 0.8, 0.84, -1.28)); }
+    g.add(box(0.42, 0.1, 0.04, mat('#fffbe8', {emissive: new T.Color('#222')}), -0.6, 0.62, 2.26)); g.add(box(0.42, 0.1, 0.04, mat('#fffbe8', {emissive: new T.Color('#222')}), 0.6, 0.62, 2.26));
+    g.add(box(0.4, 0.1, 0.04, mat('#b3121b'), -0.62, 0.66, -2.26)); g.add(box(0.4, 0.1, 0.04, mat('#b3121b'), 0.62, 0.66, -2.26));
+    g.add(box(1.84, 0.16, 0.1, mat('#2b2f33'), 0, 0.22, 2.25)); g.add(box(1.84, 0.16, 0.1, mat('#2b2f33'), 0, 0.22, -2.25)); // bumpers
+    for (const [x, z] of [[-0.82, 1.45], [0.82, 1.45], [-0.82, -1.4], [0.82, -1.4]]) {
+      const w = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 0.24, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(x, 0.34, z); g.add(w);
+      const h = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.25, 12), rim); h.rotation.z = Math.PI / 2; h.position.set(x, 0.34, z); g.add(h);
+    }
     g.traverse(m => { if (m.isMesh) m.castShadow = true; });
     return g;
   }
-  function person(color) { const g = new T.Group(); const b = new T.Mesh(new T.CylinderGeometry(0.22, 0.26, 1.2, 8), mat(color)); b.position.y = 0.9; g.add(b); const h = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), mat('#d7b48f')); h.position.y = 1.7; g.add(h); const hat = new T.Mesh(new T.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#f2f2f2')); hat.position.y = 1.75; g.add(hat); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+  function palm() {
+    const g = new T.Group(); const trunk = new T.Mesh(new T.CylinderGeometry(0.18, 0.28, 6, 8), mat('#8B6B47')); trunk.position.y = 3; trunk.castShadow = true; g.add(trunk);
+    const leaf = mat('#3F7D3A');
+    for (let i = 0; i < 8; i++) { const l = new T.Mesh(new T.ConeGeometry(0.35, 3.2, 4), leaf); l.position.set(Math.cos(i * 0.785) * 1.3, 5.8, Math.sin(i * 0.785) * 1.3); l.rotation.z = Math.cos(i * 0.785) * -1.1; l.rotation.x = Math.sin(i * 0.785) * 1.1; l.castShadow = true; g.add(l); }
+    return g;
+  }
+  /** People with jointed legs and arms: engineers (hi-vis vest + helmet), staff in thobe and shemagh, workers in coveralls. */
+  function person(kind, tint) {
+    const g = new T.Group(); const skin = mat(['#c99a6e', '#a8754d', '#e0b48d'][Math.random() * 3 | 0]);
+    const cl = kind === 'thobe' ? {top: '#f4f4f2', leg: '#f4f4f2'} : kind === 'worker' ? {top: '#2f4f86', leg: '#2f4f86'} : {top: tint || '#d7e3f0', leg: '#2b3138'};
+    const limb = (len, r, m) => { const p = new T.Group(); const c = new T.Mesh(new T.CylinderGeometry(r, r * 0.9, len, 8), m); c.position.y = -len / 2; c.castShadow = true; p.add(c); return p; };
+    const legs = [], arms = [];
+    for (const s of [-1, 1]) {
+      const L = limb(0.86, 0.075, mat(cl.leg)); L.position.set(s * 0.1, 0.92, 0); g.add(L); legs.push(L);
+      const shoe = new T.Mesh(new T.BoxGeometry(0.11, 0.07, 0.26), mat(kind === 'thobe' ? '#6b4a2e' : '#1d1f22')); shoe.position.set(0, -0.86, 0.05); L.add(shoe);
+      const A = limb(0.62, 0.055, mat(cl.top)); A.position.set(s * 0.26, 1.48, 0); g.add(A); arms.push(A);
+      const hand = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), skin); hand.position.y = -0.66; A.add(hand);
+    }
+    const torso = new T.Mesh(new T.BoxGeometry(0.42, 0.6, 0.24), mat(cl.top)); torso.position.y = 1.22; torso.castShadow = true; g.add(torso);
+    const neck = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.08, 8), skin); neck.position.y = 1.56; g.add(neck);
+    const head = new T.Mesh(new T.SphereGeometry(0.12, 14, 10), skin); head.position.y = 1.7; head.scale.set(0.9, 1.08, 0.95); head.castShadow = true; g.add(head);
+    if (kind === 'thobe') {
+      const robe = new T.Mesh(new T.CylinderGeometry(0.21, 0.27, 1.0, 12), mat('#f4f4f2')); robe.position.y = 0.55; robe.castShadow = true; g.add(robe);
+      const scm = mat(Math.random() < 0.5 ? '#c8102e' : '#ffffff', {side: T.DoubleSide});
+      const cap = new T.Mesh(new T.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), scm); cap.position.y = 1.7; cap.scale.set(1, 1.15, 1.05); g.add(cap);
+      const drape = new T.Mesh(new T.CylinderGeometry(0.15, 0.2, 0.34, 14, 1, true, Math.PI * 0.35, Math.PI * 1.3), scm); drape.position.set(0, 1.56, -0.01); g.add(drape);
+      const agal = new T.Mesh(new T.TorusGeometry(0.12, 0.018, 6, 16), mat('#111')); agal.rotation.x = Math.PI / 2; agal.position.y = 1.78; g.add(agal);
+    } else {
+      const vest = new T.Mesh(new T.BoxGeometry(0.44, 0.48, 0.26), mat(kind === 'worker' ? '#ff7a00' : '#d7f21a', {emissive: new T.Color('#1a1a00')})); vest.position.y = 1.27; g.add(vest);
+      for (const y of [1.18, 1.34]) { const st = new T.Mesh(new T.BoxGeometry(0.45, 0.03, 0.27), mat('#e6e6e6', {metalness: 0.5, roughness: 0.2})); st.position.y = y; g.add(st); }
+      const hat = new T.Mesh(new T.SphereGeometry(0.14, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(kind === 'worker' ? '#f2c230' : '#ffffff', {roughness: 0.4})); hat.position.y = 1.76; g.add(hat);
+      const brim = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.02, 16), hat.material); brim.position.set(0, 1.76, 0.03); g.add(brim);
+    }
+    g.userData.rig = {legs, arms, phase: Math.random() * 6};
+    return g;
+  }
+  function animatePerson(p, moving, dt, t) {
+    const r = p.userData.rig; if (moving) r.phase += dt * 7.2; const sw = moving ? Math.sin(r.phase) : Math.sin(t * 1.3 + r.phase) * 0.06;
+    r.legs[0].rotation.x = sw * 0.55; r.legs[1].rotation.x = -sw * 0.55; r.arms[0].rotation.x = -sw * 0.45; r.arms[1].rotation.x = sw * 0.45;
+    p.children.forEach(c => { if (c.userData.base === undefined) c.userData.base = c.position.y; });
+    const bob = moving ? Math.abs(Math.cos(r.phase)) * 0.035 : 0; p.position.y = 0.2 + bob;
+  }
   function sign(src, w, h, bandColor) {
     const g = new T.Group(); const tex = imgTex(src, '#ffffff'); const geo = new T.PlaneGeometry(w, h); const m = new T.MeshStandardMaterial({map: tex, roughness: 0.6});
     const f = new T.Mesh(geo, m); f.position.y = h / 2; g.add(f); const b = new T.Mesh(geo, m); b.rotation.y = Math.PI; b.position.set(0, h / 2, -0.04); g.add(b);
@@ -130,7 +219,8 @@
     const toL = (X, Y) => { const a = (X - Cx) * KK, b = (Y - Cy) * KK; return [a * dx + b * dy, -a * dy + b * dx]; };
     const toM = arr => { const out = []; for (let i = 0; i < arr.length; i += 2) out.push(toL(arr[i], arr[i + 1])); return out; };
     const S = st.scene;
-    st.M = {wall: mat('#F6F7F4'), inner: mat('#ECEBE6'), roof: mat('#C9CED4'), skirt: mat('#7D858D'), floor: mat('#C7B9A3'), glass: mat('#2E4A63', {roughness: 0.2, metalness: 0.4}),
+    const clad = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#F7F7F3'; c.fillRect(0, 0, 256, 64); for (let x = 0; x < 256; x += 16) { c.fillStyle = 'rgba(0,0,0,.07)'; c.fillRect(x, 0, 2, 64); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(x + 2, 0, 1, 64); } const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 1); t.anisotropy = 8; return t; })();
+    st.M = {wall: new T.MeshStandardMaterial({color: '#ffffff', map: clad, roughness: 0.7}), frame: mat('#E2E5E8', {roughness: 0.5}), lamp: mat('#f3f4f6', {emissive: new T.Color('#000')}), inner: mat('#ECEBE6'), roof: mat('#C9CED4'), skirt: mat('#7D858D'), floor: mat('#C7B9A3'), glass: mat('#2E4A63', {roughness: 0.2, metalness: 0.4}),
       door: mat('#7a5a3c'), step: mat('#B8BBBE'), counter: mat('#d9d2c3'), steel: mat('#9aa3ab', {metalness: 0.6, roughness: 0.4}), fridge: mat('#eceff1'), dark: mat('#2a2f35'),
       white: mat('#fafafa', {roughness: 0.3}), mirror: mat('#a9c3d6', {metalness: 0.6, roughness: 0.1}), cooler: mat('#e8f1f8'), desk: mat('#B9895B'), deskPanel: mat('#9c7048'),
       chair: mat('#26303a'), screen: mat('#1b2836', {emissive: new T.Color('#0b2540')})};
@@ -158,32 +248,56 @@
       const c0 = toM(v.polys[0]); let sx = 0, sz = 0; for (const [x, z] of c0) { sx += x; sz += z; }
       st.villaLabels.push({p: new T.Vector3(sx / c0.length, 9, sz / c0.length), t: String(v.n), v: true});
     }
-    // compound: gravel (Saudi "bahs") inside a chain-link fence, gate in the middle of the front
-    const X0 = -42, X1 = 42, Z0 = -25, Z1 = 25, GW = 8;
-    const grav = gravelTex('#CEC6B4', 3200); grav.repeat.set(1, 1);
-    flat([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], new T.MeshStandardMaterial({color: '#ffffff', map: grav, roughness: 1}), 0.04);
-    // access track from the gate to the road
-    flat([[-GW / 2, Z1], [GW / 2, Z1], [GW / 2 + 1, Z1 + 30], [-GW / 2 - 1, Z1 + 30]], new T.MeshStandardMaterial({color: '#ffffff', map: grav, roughness: 1}), 0.035);
-    const mt = meshTex(); const meshMat = new T.MeshStandardMaterial({map: mt, transparent: true, alphaTest: 0.3, side: T.DoubleSide, roughness: 0.6, metalness: 0.4});
-    const postM = mat('#8d969e', {metalness: 0.6, roughness: 0.4});
+    // two compounds, each with its own chain-link fence and gate: SAMAA + NESAJ (left), BCC (right)
+    const Z0 = -25, Z1 = 25, GW = 7;
+    const yards = [{x0: -42, x1: -1.5, ux: -21}, {x0: 1.5, x1: 42, ux: 21}];
+    const sn = stoneTex(); for (const t of [sn.map, sn.bump]) t.repeat.set(4 / 3, 4 / 3);
+    const gravM = new T.MeshStandardMaterial({color: '#ffffff', map: sn.map, bumpMap: sn.bump, bumpScale: 0.045, roughness: 0.95});
+    const mt = meshTex(); const postM = mat('#8d969e', {metalness: 0.6, roughness: 0.4});
+    const meshPanel = (L, H) => { const tex = mt.clone(); tex.needsUpdate = true; tex.repeat.set(L / 0.6, H / 0.6); return new T.MeshStandardMaterial({map: tex, transparent: true, alphaTest: 0.3, side: T.DoubleSide, roughness: 0.6, metalness: 0.4}); };
     const fenceRun = (ax, az, bx, bz) => {
       const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return; const ang = Math.atan2(bz - az, bx - ax);
-      const tex = mt.clone(); tex.needsUpdate = true; tex.repeat.set(L / 0.6, 2.1 / 0.6);
-      const pm = meshMat.clone(); pm.map = tex; const p = new T.Mesh(new T.PlaneGeometry(L, 2.1), pm); p.position.set((ax + bx) / 2, 1.1, (az + bz) / 2); p.rotation.y = -ang; S.add(p);
-      const rail = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, L, 6), postM); rail.rotation.z = Math.PI / 2; rail.rotation.y = -ang; rail.position.set((ax + bx) / 2, 2.15, (az + bz) / 2); S.add(rail);
-      const n = Math.ceil(L / 3); for (let i = 0; i <= n; i++) { const t = i / n; const q = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 2.3, 6), postM); q.position.set(ax + (bx - ax) * t, 1.15, az + (bz - az) * t); q.castShadow = true; S.add(q); }
+      const p = new T.Mesh(new T.PlaneGeometry(L, 2.1), meshPanel(L, 2.1)); p.position.set((ax + bx) / 2, 1.1, (az + bz) / 2); p.rotation.y = -ang; S.add(p);
+      for (const yy of [2.15, 0.1]) { const rail = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, L, 6), postM); rail.rotation.z = Math.PI / 2; rail.rotation.y = -ang; rail.position.set((ax + bx) / 2, yy, (az + bz) / 2); S.add(rail); }
+      const n = Math.ceil(L / 3); for (let i = 0; i <= n; i++) { const t = i / n; const q = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 2.3, 8), postM); q.position.set(ax + (bx - ax) * t, 1.15, az + (bz - az) * t); q.castShadow = true; S.add(q); }
     };
-    fenceRun(X0, Z0, X1, Z0); fenceRun(X1, Z0, X1, Z1); fenceRun(X1, Z1, GW / 2, Z1); fenceRun(-GW / 2, Z1, X0, Z1); fenceRun(X0, Z1, X0, Z0);
-    // gate: two mesh leaves that swing open
-    st.leaves = [];
-    for (const s of [-1, 1]) {
-      const pv = new T.Group(); pv.position.set(s * GW / 2, 0, Z1); S.add(pv);
-      const fr = new T.Mesh(new T.BoxGeometry(GW / 2, 2.0, 0.06), new T.MeshStandardMaterial({map: (() => { const t = mt.clone(); t.needsUpdate = true; t.repeat.set(GW / 2 / 0.6, 2 / 0.6); return t; })(), transparent: true, alphaTest: 0.3, side: T.DoubleSide, metalness: 0.4, roughness: 0.5}));
-      fr.position.set(-s * GW / 4, 1.1, 0); pv.add(fr);
-      for (const yy of [0.12, 2.08]) { const r = new T.Mesh(new T.BoxGeometry(GW / 2, 0.07, 0.07), postM); r.position.set(-s * GW / 4, yy, 0); pv.add(r); }
-      const gp = new T.Mesh(new T.BoxGeometry(0.25, 2.6, 0.25), mat('#5B6470')); gp.position.set(s * GW / 2, 1.3, Z1); S.add(gp);
-      st.leaves.push({pv, s});
+    const concrete = gravelTex('#C9C9C4', 1600, 256, true); concrete.repeat.set(1, 1);
+    const walkM = new T.MeshStandardMaterial({color: '#ffffff', map: concrete, roughness: 0.9}), curbM = mat('#9a9c98');
+    st.leaves = []; st.free = []; st.yards = yards;
+    const colors = ['#f4f4f4', '#c0c4c8', '#1d1f22', '#8b1e22', '#2f5d8a', '#e9e9e9', '#5b6470', '#ffffff', '#9aa0a6', '#204a33', '#f5f5f5', '#b8860b', '#d9d9d9'];
+    let ci = 0;
+    for (const Y of yards) {
+      const {x0, x1, ux} = Y;
+      flat([[x0, Z0], [x1, Z0], [x1, Z1], [x0, Z1]], gravM, 0.04);
+      fenceRun(x0, Z0, x1, Z0); fenceRun(x1, Z0, x1, Z1); fenceRun(x1, Z1, ux + GW / 2, Z1); fenceRun(ux - GW / 2, Z1, x0, Z1); fenceRun(x0, Z1, x0, Z0);
+      // gate: two leaves that swing open
+      for (const s of [-1, 1]) {
+        const pv = new T.Group(); pv.position.set(ux + s * GW / 2, 0, Z1); S.add(pv);
+        const fr = new T.Mesh(new T.BoxGeometry(GW / 2, 2.0, 0.05), meshPanel(GW / 2, 2)); fr.position.set(-s * GW / 4, 1.12, 0); pv.add(fr);
+        for (const yy of [0.12, 2.1]) { const r = new T.Mesh(new T.BoxGeometry(GW / 2, 0.08, 0.08), postM); r.position.set(-s * GW / 4, yy, 0); pv.add(r); }
+        const ed = new T.Mesh(new T.BoxGeometry(0.08, 2.05, 0.08), postM); ed.position.set(-s * (GW / 2 - 0.04), 1.1, 0); pv.add(ed);
+        const gp = box(0.35, 2.8, 0.35, mat('#4d5660'), ux + s * (GW / 2 + 0.18), 0, Z1); S.add(gp);
+        st.leaves.push({pv, s, ux});
+      }
+      // U-shaped sidewalk in front of the offices (raised, with a kerb)
+      const SW = 2.2, h = 0.16, zb = -16, ze = 8, xl = ux - 12, xr = ux + 12;
+      const slab = (ax, az, bx, bz) => { const b = box(bx - ax, h, bz - az, walkM, (ax + bx) / 2, 0.04, (az + bz) / 2); b.castShadow = false; S.add(b); };
+      slab(xl, zb, xr, zb + SW); slab(xl, zb + SW, xl + SW, ze); slab(xr - SW, zb + SW, xr, ze);
+      S.add(box(24 - 2 * SW, h + 0.04, 0.16, curbM, ux, 0.02, zb + SW + 0.08)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xl + SW + 0.08, 0.02, (zb + SW + ze) / 2)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xr - SW - 0.08, 0.02, (zb + SW + ze) / 2));
+      // U-shaped parking along the sidewalk, cars nose-in towards the offices
+      const bays = [];
+      for (let x = xl + SW + 1.5; x <= xr - SW - 1.4; x += 2.7) bays.push({x, z: zb + SW + 2.45, ry: Math.PI, sx: x, sz: zb + SW + 0.35, w: 1.6, d: 0.22});
+      for (let z = zb + SW + 5.6; z <= ze - 1.3; z += 2.7) { bays.push({x: xl + SW + 2.45, z, ry: -Math.PI / 2, sx: xl + SW + 0.35, sz: z, w: 0.22, d: 1.6}); bays.push({x: xr - SW - 2.45, z, ry: Math.PI / 2, sx: xr - SW - 0.35, sz: z, w: 0.22, d: 1.6}); }
+      bays.forEach((b, i) => {
+        S.add(box(b.w, 0.13, b.d, mat('#d4d4cf'), b.sx, 0.04, b.sz)); // wheel stop
+        if ((i * 5 + (ux > 0 ? 2 : 0)) % 7 === 3) { st.free.push(Object.assign({ux}, b)); return; }
+        const c = car(colors[ci++ % colors.length]); c.position.set(b.x, 0.04, b.z); c.rotation.y = b.ry; S.add(c);
+      });
     }
+    // shared access road from the B01 road to both gates (compacted, darker gravel)
+    const roadM = new T.MeshStandardMaterial({color: '#efe4cf', map: sn.map, bumpMap: sn.bump, bumpScale: 0.02, roughness: 1});
+    for (const q of [[[-3.5, Z1 + 7], [3.5, Z1 + 7], [3.5, Z1 + 37], [-3.5, Z1 + 37]], [[-24.5, Z1 + 7], [24.5, Z1 + 7], [24.5, Z1 + 13], [-24.5, Z1 + 13]], [[-24.5, Z1], [-17.5, Z1], [-17.5, Z1 + 13], [-24.5, Z1 + 13]], [[17.5, Z1], [24.5, Z1], [24.5, Z1 + 13], [17.5, Z1 + 13]]]) flat(q, roadM, 0.05);
+    for (let z = Z1 + 16; z < Z1 + 37; z += 6) for (const s of [-1, 1]) { const p = palm(); p.position.set(s * 6, 0, z); p.rotation.y = z; S.add(p); }
     // caravans: two U-shapes (3 along the back, 2 on each side), Nesaj on the left wing
     const desks = [];
     for (const u of data.land.offices.units) {
@@ -191,37 +305,36 @@
       for (const d of inst) desks.push(Object.assign(d, {parent: g.matrixWorld.clone()}));
     }
     furnish(S, desks);
-    // company signs on posts in front of each group
-    const signAt = (src, x, z, ry, band, title) => { const s = sign(src, 5.2, 2.0, band); s.position.set(x, 3.3, z); s.rotation.y = ry; S.add(s); for (const k of [-1, 1]) S.add(box(0.12, 3.3, 0.12, mat('#5B6470'), x + Math.cos(ry) * k * 2.3, 0, z - Math.sin(ry) * k * 2.3)); s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Offices of ' + title + '.'}; }); };
-    signAt(data.logos.samaa, -21, -12.6, 0, '#2C4428', 'SAMAA Engineering Consultation');
-    signAt(data.logos.bcc, 21, -12.6, 0, '#1E5AA8', 'BCC — Main contractor');
-    signAt(data.logos.nesaj, -30.6, -4, Math.PI / 2, '#1B7A93', 'NESAJ');
-    // parking in front of the offices (on gravel, concrete wheel stops), cars nose-in
-    const colors = ['#ffffff', '#c0c4c8', '#1d1f22', '#8b1e22', '#2f5d8a', '#e9e9e9', '#5b6470', '#ffffff', '#9aa0a6', '#204a33', '#f5f5f5', '#b8860b'];
-    st.free = []; let ci = 0;
-    for (let x = X0 + 2.5; x <= X1 - 2.5; x += 2.8) {
-      if (Math.abs(x) < GW / 2 + 1.5) continue;
-      S.add(box(1.6, 0.14, 0.22, mat('#c9c9c4'), x, 0, 10.4));
-      const busy = ((x * 7.3 | 0) % 4) !== 0;
-      if (busy) { const c = car(colors[ci++ % colors.length]); c.position.set(x, 0, 13.2); c.rotation.y = Math.PI; S.add(c); }
-      else st.free.push(x);
-    }
+    // company signs: on the roof of the middle caravan, and on each gate
+    const roofSign = (src, x, z, ry, band, title, w) => { const s = sign(src, w || 5.6, 2.1, band); s.position.set(x, 3.6, z); s.rotation.y = ry; S.add(s); for (const k of [-1, 1]) S.add(box(0.1, 0.55, 0.1, mat('#5B6470'), x + Math.cos(ry) * k * 2.4, 3.1, z - Math.sin(ry) * k * 2.4)); s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Offices of ' + title + '.'}; }); };
+    roofSign(data.logos.samaa, -21, -18.6, 0, '#2C4428', 'SAMAA Engineering Consultation');
+    roofSign(data.logos.bcc, 21, -18.6, 0, '#1E5AA8', 'BCC — Main contractor');
+    roofSign(data.logos.nesaj, -36.4, -4, Math.PI / 2, '#1B7A93', 'NESAJ');
+    const gateSign = (src, ux, band, title) => { const s = sign(src, 3.2, 1.2, band); s.position.set(ux + GW / 2 + 2.3, 1.0, Z1 + 0.6); S.add(s); for (const k of [-1, 1]) S.add(box(0.08, 1.0, 0.08, mat('#5B6470'), ux + GW / 2 + 2.3 + k * 1.4, 0, Z1 + 0.6)); s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Gate of the ' + title + ' compound.'}; }); };
+    gateSign(data.logos.samaa, -21, '#2C4428', 'SAMAA / NESAJ'); gateSign(data.logos.bcc, 21, '#1E5AA8', 'BCC');
     // lamp posts
     st.lamps = [];
-    for (const [x, z] of [[-30, 19], [-10, 19], [10, 19], [30, 19], [-21, -4], [21, -4]]) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 34, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
+    for (const [x, z] of [[-21 - 7, 22], [-21 + 7, 22], [21 - 7, 22], [21 + 7, 22], [-21, 2], [21, 2]]) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 34, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
     // labels
     st.labels = [
-      {p: new T.Vector3(-21, 7, -19), t: 'SAMAA · Consultant'}, {p: new T.Vector3(21, 7, -19), t: 'BCC · Main contractor'}, {p: new T.Vector3(-36, 6.5, -4), t: 'NESAJ'},
-      {p: new T.Vector3(0, 4, Z1), t: 'Gate'}, {p: new T.Vector3(-24, 3.5, 13), t: 'Parking'}, {p: new T.Vector3(24, 3.5, 13), t: 'Parking'}
+      {p: new T.Vector3(-21, 7.5, -19), t: 'SAMAA · Consultant'}, {p: new T.Vector3(21, 7.5, -19), t: 'BCC · Main contractor'}, {p: new T.Vector3(-36, 7, -4), t: 'NESAJ'},
+      {p: new T.Vector3(-21, 4, Z1), t: 'SAMAA / NESAJ gate'}, {p: new T.Vector3(21, 4, Z1), t: 'BCC gate'}
     ].concat(st.villaLabels);
-    // a car arriving through the gate to a free bay, then leaving
-    const bx = st.free.length ? st.free[Math.floor(st.free.length / 2)] : 14;
-    st.path = [[0, Z1 + 30], [0, Z1 + 4], [0, Z1 - 4], [bx * 0.4, 19], [bx, 19], [bx, 13.2]];
-    st.mover = car('#E8E9EA'); S.add(st.mover);
-    const hl = new T.SpotLight('#fff6d8', 0, 40, 0.5, 0.5); hl.position.set(0, 1, 2); hl.target.position.set(0, 0, 12); st.mover.add(hl); st.mover.add(hl.target); st.headlight = hl;
-    // engineers walking between the caravans in each courtyard
-    st.walkers = [['#1E5AA8', 21], ['#2C4428', -21], ['#f08a24', 21], ['#1B7A93', -21]].map(([c, ux], i) => { const p = person(c); S.add(p); return {p, k: i / 4, ux}; });
-    st.walkPath = [[-8, -13], [8, -13], [8, 6], [0, 9], [-8, 6], [-8, -13]];
+    // one car arriving at each compound through its gate, parking in a free bay, then leaving
+    st.movers = yards.map((Y, i) => {
+      const fb = st.free.filter(b => b.ux === Y.ux); const b = fb[Math.floor(fb.length / 2)] || {x: Y.ux, z: -8, ry: Math.PI};
+      const ent = [b.x - Math.sin(b.ry) * 6, b.z - Math.cos(b.ry) * 6];
+      const path = [[0, Z1 + 40], [0, Z1 + 10], [Y.ux, Z1 + 10], [Y.ux, Z1 + 3], [Y.ux, Z1 - 4], [Y.ux, Math.max(ent[1], -6)], ent, [b.x, b.z]];
+      const m = car(i ? '#F1F1F1' : '#2F5D8A'); S.add(m);
+      const hl = new T.SpotLight('#fff6d8', 0, 40, 0.5, 0.5); hl.position.set(0, 1, 2); hl.target.position.set(0, 0, 12); m.add(hl); m.add(hl.target);
+      return {m, hl, path, off: i * 17, ux: Y.ux};
+    });
+    // engineers walking along the sidewalks
+    st.walkers = [['eng', 21, '#cfe0f5'], ['thobe', -21], ['worker', 21], ['eng', -21, '#e8efe4'], ['eng', 21, '#f2f2f2'], ['thobe', -21]].map(([kind, ux, tint], i) => { const p = person(kind, tint); S.add(p); return {p, k: i / 6, ux, speed: 1.15 + Math.random() * 0.35}; });
+    // small groups standing and talking at the doors
+    st.idle = [];
+    for (const [x, z, ry, kind] of [[-21 + 1.2, -15.2, Math.PI * 0.9, 'eng'], [-21 - 0.2, -14.6, -0.4, 'thobe'], [21 - 11.4, -2, Math.PI / 2, 'eng'], [21 - 10.6, -0.9, -2.2, 'worker'], [-21 + 11.2, 1, -1.6, 'eng']]) { const p = person(kind, '#dde7f2'); p.position.set(x, 0.2, z); p.rotation.y = ry; S.add(p); st.idle.push(p); }
+    st.walkPath = [[-10.9, 7], [-10.9, -14.9], [10.9, -14.9], [10.9, 7], [10.9, -14.9], [-10.9, -14.9], [-10.9, 7]];
   }
 
   // ---------- camera control (orbit / pan / zoom; mouse & touch) ----------
@@ -256,11 +369,13 @@
   function syncBtns() { if (!st) return; st.root.querySelector('[data-a=inside]').setAttribute('aria-pressed', !!st.inside); st.root.querySelector('[data-a=tour]').setAttribute('aria-pressed', st.tour); st.root.querySelector('[data-a=night]').setAttribute('aria-pressed', st.night); st.root.querySelector('[data-a=labels]').setAttribute('aria-pressed', st.showLabels); }
   function setNight(on) {
     st.night = on; const S = st.scene;
-    S.background = new T.Color(on ? '#0d1626' : '#cfe3f3'); S.fog = new T.Fog(on ? '#0d1626' : '#cfe3f3', 260, 700);
-    st.sun.intensity = on ? 0.06 : 0.62; st.hemi.intensity = on ? 0.16 : 0.5;
+    const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256; const sc = sky.getContext('2d'); const gr = sc.createLinearGradient(0, 0, 0, 256);
+    if (on) { gr.addColorStop(0, '#050b18'); gr.addColorStop(1, '#1c2a40'); } else { gr.addColorStop(0, '#6fa8dc'); gr.addColorStop(0.7, '#cfe3f3'); gr.addColorStop(1, '#efe6d2'); }
+    sc.fillStyle = gr; sc.fillRect(0, 0, 2, 256); const stx = new T.CanvasTexture(sky); S.background = stx; S.fog = new T.Fog(on ? '#141f33' : '#e3e4dc', 230, 650);
+    st.sun.intensity = on ? 0.06 : 0.66; st.hemi.intensity = on ? 0.16 : 0.5; st.M.lamp.emissive = new T.Color(on ? '#ffe2a8' : '#000');
     st.M.glass.emissive = new T.Color(on ? '#f6c97a' : '#000000'); st.M.screen.emissive = new T.Color(on ? '#5fa8ff' : '#0b2540');
-    for (const l of st.lamps) { l.L.intensity = on ? 2.2 : 0; l.head.material.emissive = new T.Color(on ? '#ffe3b0' : '#000'); }
-    st.headlight.intensity = on ? 3 : 0; syncBtns();
+    for (const l of st.lamps) { l.L.intensity = on ? 3.4 : 0; l.head.material.emissive = new T.Color(on ? '#ffe3b0' : '#000'); }
+    for (const mv of st.movers) mv.hl.intensity = on ? 3 : 0; syncBtns();
   }
 
   // ---------- loop ----------
@@ -273,17 +388,23 @@
     if (!st) return; st.raf = requestAnimationFrame(frame);
     const t = now / 1000, dt = Math.min(0.05, t - (st.t || t)); st.t = t;
     if (st.tour) { st.cam.sph.th += dt * 0.12; st.cam.apply(); }
-    // car cycle: 0–14 s drive in, 14–20 s parked, 20–34 s drive out, 34–40 s away
-    const cyc = (t % 40); let u, rev = false;
-    if (cyc < 14) u = cyc / 14; else if (cyc < 20) u = 1; else if (cyc < 34) { u = 1 - (cyc - 20) / 14; rev = true; } else u = 0;
-    const e = u * u * (3 - 2 * u); const q = lerpPath(st.path, e); st.mover.position.set(q.x, 0, q.z); st.mover.rotation.y = q.ang + (rev ? Math.PI : 0);
-    const dGate = Math.hypot(q.x, q.z - 25); for (const l of st.leaves) { const tgt = dGate < 16 ? l.s * 1.45 : 0; l.pv.rotation.y += (tgt - l.pv.rotation.y) * Math.min(1, dt * 3); }
-    for (const w of st.walkers) { w.k = (w.k + dt * 0.018) % 1; const p = lerpPath(st.walkPath, w.k); w.p.position.set(w.ux + p.x, 0, p.z); w.p.rotation.y = p.ang; }
+    // cars: 0–14 s drive in, 14–22 s parked, 22–36 s drive out, 36–44 s away (each compound offset)
+    const open = {};
+    for (const mv of st.movers) {
+      const cyc = (t + mv.off) % 44; let u, rev = false;
+      if (cyc < 14) u = cyc / 14; else if (cyc < 22) u = 1; else if (cyc < 36) { u = 1 - (cyc - 22) / 14; rev = true; } else u = 0;
+      const e = u * u * (3 - 2 * u); const q = lerpPath(mv.path, e); mv.m.position.set(q.x, 0.04, q.z); mv.m.rotation.y = q.ang + (rev ? Math.PI : 0);
+      if (Math.abs(q.x - mv.ux) < 4 && Math.abs(q.z - 25) < 12) open[mv.ux] = true;
+    }
+    for (const l of st.leaves) { const tgt = open[l.ux] ? -l.s * 1.45 : 0; l.pv.rotation.y += (tgt - l.pv.rotation.y) * Math.min(1, dt * 3); }
+    if (!st.walkLen) { st.walkLen = 0; for (let i = 1; i < st.walkPath.length; i++) st.walkLen += Math.hypot(st.walkPath[i][0] - st.walkPath[i - 1][0], st.walkPath[i][1] - st.walkPath[i - 1][1]); }
+    for (const w of st.walkers) { w.k = (w.k + dt * w.speed / st.walkLen) % 1; const p = lerpPath(st.walkPath, w.k); w.p.position.x = w.ux + p.x; w.p.position.z = p.z; const da = Math.atan2(Math.sin(p.ang - w.p.rotation.y), Math.cos(p.ang - w.p.rotation.y)); w.p.rotation.y += da * Math.min(1, dt * 8); animatePerson(w.p, true, dt, t); }
+    for (const p of st.idle) animatePerson(p, false, dt, t);
     st.renderer.render(st.scene, st.camera);
     // labels
     const r = st.renderer.domElement; const W = r.clientWidth, H = r.clientHeight; const v = new T.Vector3();
     st.labels.forEach((l, i) => {
-      const el = st.labelEls[i]; if (!st.showLabels || (l.v && st.cam.sph.r > 260)) { el.style.display = 'none'; return; }
+      const el = st.labelEls[i]; if (!st.showLabels || (l.v && (st.cam.sph.r > 260 || st.camera.position.distanceTo(l.p) > 150))) { el.style.display = 'none'; return; }
       v.copy(l.p).project(st.camera); if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) { el.style.display = 'none'; return; }
       el.style.display = ''; el.style.transform = 'translate(' + ((v.x + 1) / 2 * W).toFixed(1) + 'px,' + ((1 - v.y) / 2 * H).toFixed(1) + 'px) translate(-50%,-100%)';
     });
@@ -302,7 +423,7 @@
     const scene = new T.Scene(); const camera = new T.PerspectiveCamera(45, 1, 0.5, 2000);
     st = {root, renderer, scene, camera, cam: {}, windows: [], tour: true, night: false, showLabels: true, inside: false};
     const hemi = new T.HemisphereLight('#ffffff', '#b9a98a', 0.75); scene.add(hemi); st.hemi = hemi;
-    const sun = new T.DirectionalLight('#fff4e0', 1.15); sun.position.set(-90, 140, 60); sun.castShadow = true; const sm = Math.min(2048, (navigator.hardwareConcurrency || 4) >= 6 ? 2048 : 1024); sun.shadow.mapSize.set(sm, sm);
+    const sun = new T.DirectionalLight('#fff4e0', 1.15); sun.position.set(-90, 140, 60); sun.castShadow = true; const sm = (navigator.hardwareConcurrency || 4) >= 6 && !/Mobi|Android/i.test(navigator.userAgent) ? 4096 : 2048; sun.shadow.mapSize.set(sm, sm);
     Object.assign(sun.shadow.camera, {left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400}); sun.shadow.bias = -0.0005; scene.add(sun); st.sun = sun;
     build(data);
     st.labelEls = st.labels.map(l => { const d = document.createElement('div'); d.className = 'lbl' + (l.v ? ' v' : ''); d.textContent = l.t; root.appendChild(d); return d; });

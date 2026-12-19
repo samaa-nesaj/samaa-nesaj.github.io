@@ -57,7 +57,7 @@ function buildLand(lj) {
   landGeo = {
     parks: (lj.parks || []).map(p => ({kind: p.kind, path: path(p.outer), c: cen(p.outer)})),
     greens: (lj.greens || []).map(p => path(p.outer)),
-    offices: lj.offices ? {path: path(lj.offices.outer), c: cen(lj.offices.outer), outer: lj.offices.outer, label: lj.offices.label, units: (lj.offices.units || []).map(u => ({co: u.co, path: path(u.poly)})), labels: lj.offices.labels || []} : null
+    offices: lj.offices ? {path: path(lj.offices.outer), c: cen(lj.offices.outer), outer: lj.offices.outer, label: lj.offices.label, units: (lj.offices.units || []).map(u => ({co: u.co, path: path(u.poly)})), fences: (lj.offices.fences || []).map(path), roads: (lj.offices.roads || []).map(path), labels: lj.offices.labels || [], tap: lj.offices.tap} : null
   };
 }
 function buildGeometry(vj) {
@@ -173,7 +173,8 @@ function drawScene(c, vw, w, h, ratio, o) {
   if (landGeo) {
     for (const p of landGeo.parks) { c.fillStyle = p.kind === 'Up_Local_Mosque' ? '#F3ECDD' : p.kind === 'Up_Neighborhood_Park' ? '#CFE5C0' : '#DDEDD2'; c.fill(p.path); c.strokeStyle = p.kind === 'Up_Local_Mosque' ? '#CDBB94' : '#9CC488'; c.lineWidth = 0.9 * px; c.stroke(p.path); }
     c.fillStyle = '#C6E0B4'; for (const g of landGeo.greens) c.fill(g);
-    if (landGeo.offices) { const o = landGeo.offices; c.fillStyle = '#ECE9E2'; c.fill(o.path); c.setLineDash([3 * px, 2 * px]); c.strokeStyle = '#5B6470'; c.lineWidth = 1.2 * px; c.stroke(o.path); c.setLineDash([]);
+    if (landGeo.offices) { const o = landGeo.offices; c.fillStyle = '#E4DED2'; for (const r of o.roads) c.fill(r);
+      for (const f of (o.fences.length ? o.fences : [o.path])) { c.fillStyle = '#ECE8DF'; c.fill(f); c.setLineDash([3 * px, 2 * px]); c.strokeStyle = '#5B6470'; c.lineWidth = 1.2 * px; c.stroke(f); c.setLineDash([]); }
       const UC = {SAMAA: '#CFE0C9', BCC: '#CBDCF0', NESAJ: '#C7E6EE'};
       for (const u of o.units) { c.fillStyle = UC[u.co] || '#E5E7EB'; c.fill(u.path); c.strokeStyle = '#374151'; c.lineWidth = 0.9 * px; c.stroke(u.path); } }
   }
@@ -221,7 +222,7 @@ function drawScene(c, vw, w, h, ratio, o) {
   if (landGeo && o.interactive) {
     const tag = (x, y, t, col) => { const sx = x * vw.s + vw.x, sy = y * vw.s + vw.y; if (sx < -80 || sx > w + 80 || sy < -20 || sy > h + 20) return; c.font = '700 ' + Math.max(10, Math.min(14, 9 * vw.s)).toFixed(1) + 'px Inter, system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.95)'; c.strokeText(t, sx, sy); c.fillStyle = col; c.fillText(t, sx, sy); };
     if (landGeo.offices && vw.s > 0.32) { const o = landGeo.offices;
-      if (vw.s > 0.9) { for (const l of o.labels) tag(l.p[0], l.p[1], l.t, l.t === 'BCC' ? '#1E5AA8' : l.t === 'NESAJ' ? '#1B7A93' : '#2C4428'); tag(o.c[0], o.c[1] + 34 / vw.s, 'Site offices · tap for 3D', '#0B6E9F'); }
+      if (vw.s > 0.9) { for (const l of o.labels) tag(l.p[0], l.p[1], l.t, l.t === 'BCC' ? '#1E5AA8' : l.t === 'NESAJ' ? '#1B7A93' : '#2C4428'); const tp = o.tap || [o.c[0], o.c[1] + 34 / vw.s]; tag(tp[0], tp[1], 'Site offices · tap for 3D', '#0B6E9F'); }
       else tag(o.c[0], o.c[1], 'Site offices · tap for 3D', '#0B5F88'); }
     for (const p of landGeo.parks) if (p.kind === 'Up_Local_Mosque' && vw.s > 0.45) tag(p.c[0], p.c[1], 'Mosque', '#8A7448');
   }
