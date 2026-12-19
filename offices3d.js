@@ -140,6 +140,8 @@
     const lamp = new T.Mesh(new T.BoxGeometry(0.35, 0.12, 0.16), st.M.lamp); lamp.position.set(0, H0 + 2.48, 3.0); g.add(lamp);
     g.add(box(1.6, 0.22, 1.2, st.M.step, 0, 0, 3.5)); g.add(box(1.6, 0.22, 0.6, st.M.step, 0, 0.22, 3.2));
     g.add(box(2.2, 0.08, 1.3, st.M.roof, 0, H0 + 2.35, 3.5));
+    if (((u.x * 3 + u.z) | 0) % 2 === 0) { const tk = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 1.1, 18), st.M.tank); tk.position.set(4.6, H0 + WH + 0.7, -1.6); tk.castShadow = true; g.add(tk); st.roofs.push(tk); const lid = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.08, 12), st.M.tank); lid.position.set(4.6, H0 + WH + 1.29, -1.6); g.add(lid); st.roofs.push(lid); }
+    const ex = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.5, 10), st.M.red); ex.position.set(0.95, H0 + 0.9, 3.0); g.add(ex);
     // kitchen (next to the left office) and WC (next to the right office)
     g.add(box(1.75, 0.9, 0.6, st.M.counter, -1.0, H0, -2.55)); g.add(box(0.5, 0.05, 0.4, st.M.steel, -0.7, H0 + 0.9, -2.55));
     g.add(box(0.6, 1.5, 0.6, st.M.fridge, -1.55, H0, -1.6)); g.add(box(0.5, 0.3, 0.35, st.M.dark, -1.3, H0 + 0.9, -2.6));
@@ -266,7 +268,7 @@
     st.M = {wall: new T.MeshStandardMaterial({color: '#ffffff', map: clad, roughness: 0.7}), frame: mat('#E2E5E8', {roughness: 0.5}), lamp: mat('#f3f4f6', {emissive: new T.Color('#000')}), inner: mat('#ECEBE6'), roof: mat('#C9CED4'), skirt: mat('#7D858D'), floor: mat('#C7B9A3'), glass: mat('#2E4A63', {roughness: 0.2, metalness: 0.4}),
       door: mat('#7a5a3c'), step: mat('#B8BBBE'), counter: mat('#d9d2c3'), steel: mat('#9aa3ab', {metalness: 0.6, roughness: 0.4}), fridge: mat('#eceff1'), dark: mat('#2a2f35'),
       white: mat('#fafafa', {roughness: 0.3}), mirror: mat('#a9c3d6', {metalness: 0.6, roughness: 0.1}), cooler: mat('#e8f1f8'), desk: mat('#B9895B'), deskPanel: mat('#9c7048'),
-      chair: mat('#26303a'), screen: mat('#1b2836', {emissive: new T.Color('#0b2540')}), innerDoor: mat('#c9a77c', {roughness: 0.6}), picFrame: mat('#3a3027', {roughness: 0.5})};
+      chair: mat('#26303a'), screen: mat('#1b2836', {emissive: new T.Color('#0b2540')}), innerDoor: mat('#c9a77c', {roughness: 0.6}), shade: mat('#e4e7e3', {roughness: 0.8, side: T.DoubleSide}), steelDark: mat('#5b6470', {metalness: 0.5, roughness: 0.5}), tank: mat('#d9c9a0', {roughness: 0.5}), red: mat('#c0221b', {roughness: 0.4}), picFrame: mat('#3a3027', {roughness: 0.5})};
     st.arts = artTextures().map(t => new T.MeshStandardMaterial({map: t, roughness: 0.55}));
     st.roofs = [];
     // ground: sand outside, gravel inside the fence
@@ -332,10 +334,21 @@
       const bays = [];
       for (let x = xl + SW + 1.5; x <= xr - SW - 1.4; x += 2.7) bays.push({x, z: zb + SW + 2.45, ry: Math.PI, sx: x, sz: zb + SW + 0.35, w: 1.6, d: 0.22});
       for (let z = zb + SW + 5.6; z <= ze - 1.3; z += 2.7) { bays.push({x: xl + SW + 2.45, z, ry: -Math.PI / 2, sx: xl + SW + 0.35, sz: z, w: 0.22, d: 1.6}); bays.push({x: xr - SW - 2.45, z, ry: Math.PI / 2, sx: xr - SW - 0.35, sz: z, w: 0.22, d: 1.6}); }
+      const shade = (cx, cz, lx, lz, slopeAxis) => {
+        const roof = new T.Mesh(new T.BoxGeometry(lx, 0.06, lz), st.M.shade); roof.position.set(cx, 2.75, cz); if (slopeAxis === 'z') roof.rotation.x = 0.06; else roof.rotation.z = slopeAxis === 'x+' ? 0.06 : -0.06; roof.castShadow = true; roof.receiveShadow = true; S.add(roof);
+        const n = Math.max(2, Math.round((slopeAxis === 'z' ? lx : lz) / 5.4));
+        for (let i = 0; i <= n; i++) { const t = -0.5 + i / n; const px = slopeAxis === 'z' ? cx + t * (lx - 0.3) : cx + (slopeAxis === 'x+' ? -1 : 1) * (lx / 2 - 0.4), pz = slopeAxis === 'z' ? cz + lz / 2 - 0.4 : cz + t * (lz - 0.3); S.add(box(0.12, 2.75, 0.12, st.M.steelDark, px, 0, pz)); }
+      };
+      shade(ux, zb + SW + 2.45, 24 - 2 * SW - 0.4, 5.4, 'z');
+      shade(xl + SW + 2.45, (zb + SW + 4.2 + ze) / 2, 5.4, ze - zb - SW - 4.2, 'x+'); shade(xr - SW - 2.45, (zb + SW + 4.2 + ze) / 2, 5.4, ze - zb - SW - 4.2, 'x-');
+      // guard booth inside the gate, bins
+      const gb = box(2.0, 2.5, 2.0, st.M.wall, ux + GW / 2 + 2.2, 0.04, Z1 - 2.2); S.add(gb); S.add(box(2.2, 0.12, 2.2, st.M.roof, ux + GW / 2 + 2.2, 2.55, Z1 - 2.2));
+      const gw = new T.Mesh(new T.BoxGeometry(1.2, 0.7, 0.05), st.M.glass); gw.position.set(ux + GW / 2 + 2.2, 1.6, Z1 - 1.18); S.add(gw); st.windows.push(gw);
+      S.add(box(1.6, 1.2, 1.0, mat('#2f6b3a', {roughness: 0.6}), xl + 1.2, 0.04, ze + 3)); S.add(box(1.6, 1.2, 1.0, mat('#2f6b3a', {roughness: 0.6}), xl + 3.0, 0.04, ze + 3));
       bays.forEach((b, i) => {
         S.add(box(b.w, 0.13, b.d, mat('#d4d4cf'), b.sx, 0.04, b.sz)); // wheel stop
         if (![0, 2, 5, 7].includes((i + (ux > 0 ? 1 : 0)) % 9)) { if ((i + (ux > 0 ? 1 : 0)) % 9 === 4) st.free.push(Object.assign({ux}, b)); return; }
-        const c = car(colors[ci++ % colors.length]); c.position.set(b.x, 0.04, b.z); c.rotation.y = b.ry; S.add(c);
+        if ([1, 4, 7].includes(st.carN = (st.carN || 0) + 1)) return; const c = car(colors[ci++ % colors.length]); c.position.set(b.x, 0.04, b.z); c.rotation.y = b.ry; S.add(c);
       });
     }
     // caravans: two U-shapes (3 along the back, 2 on each side), Nesaj on the left wing
