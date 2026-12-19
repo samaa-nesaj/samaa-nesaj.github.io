@@ -156,7 +156,7 @@
       d.add(box(0.08, 2.15, 0.14, st.M.frame, 0, 0, 0)); d.add(box(0.08, 2.15, 0.14, st.M.frame, w, 0, 0)); d.add(box(w + 0.08, 0.1, 0.14, st.M.frame, w / 2, 2.1, 0));
       const h = new T.Group(); h.position.set(0.04, 0, 0); h.rotation.y = open; d.add(h); h.add(box(w - 0.1, 2.05, 0.045, st.M.innerDoor, (w - 0.1) / 2 + 0.02, 0, 0)); h.add(box(0.12, 0.03, 0.05, st.M.steel, w - 0.22, 1.0, 0.05)); };
     inDoor(-1.93, 1.6, 1.12, Math.PI / 2, -0.5); inDoor(1.82, 2.72, 1.12, -Math.PI / 2, -0.5);
-    inDoor(-1.77, 0.01, 0.92, 0, 0.45); inDoor(0.8, 0.01, 0.88, 0, 0.45);
+    inDoor(0.8, 0.01, 0.88, 0, 0.45);
     // framed pictures and a whiteboard on the office walls
     const pic = (px, pz, ry, w, h, m) => { const f = box(w + 0.1, h + 0.1, 0.03, st.M.picFrame, 0, 0, 0); const p = new T.Group(); p.position.set(px, H0 + 1.55 - (h + 0.1) / 2, pz); p.rotation.y = ry; p.add(f); const art = new T.Mesh(new T.PlaneGeometry(w, h), m); art.position.set(0, (h + 0.1) / 2, 0.02); p.add(art); g.add(p); };
     const arts = st.arts, k0 = (u.x * 7 + u.z * 3) | 0;
@@ -334,17 +334,6 @@
       const bays = [];
       for (let x = xl + SW + 1.5; x <= xr - SW - 1.4; x += 2.7) bays.push({x, z: zb + SW + 2.45, ry: Math.PI, sx: x, sz: zb + SW + 0.35, w: 1.6, d: 0.22});
       for (let z = zb + SW + 5.6; z <= ze - 1.3; z += 2.7) { bays.push({x: xl + SW + 2.45, z, ry: -Math.PI / 2, sx: xl + SW + 0.35, sz: z, w: 0.22, d: 1.6}); bays.push({x: xr - SW - 2.45, z, ry: Math.PI / 2, sx: xr - SW - 0.35, sz: z, w: 0.22, d: 1.6}); }
-      const shade = (cx, cz, lx, lz, slopeAxis) => {
-        const roof = new T.Mesh(new T.BoxGeometry(lx, 0.06, lz), st.M.shade); roof.position.set(cx, 2.75, cz); if (slopeAxis === 'z') roof.rotation.x = 0.06; else roof.rotation.z = slopeAxis === 'x+' ? 0.06 : -0.06; roof.castShadow = true; roof.receiveShadow = true; S.add(roof);
-        const n = Math.max(2, Math.round((slopeAxis === 'z' ? lx : lz) / 5.4));
-        for (let i = 0; i <= n; i++) { const t = -0.5 + i / n; const px = slopeAxis === 'z' ? cx + t * (lx - 0.3) : cx + (slopeAxis === 'x+' ? -1 : 1) * (lx / 2 - 0.4), pz = slopeAxis === 'z' ? cz + lz / 2 - 0.4 : cz + t * (lz - 0.3); S.add(box(0.12, 2.75, 0.12, st.M.steelDark, px, 0, pz)); }
-      };
-      shade(ux, zb + SW + 2.45, 24 - 2 * SW - 0.4, 5.4, 'z');
-      shade(xl + SW + 2.45, (zb + SW + 4.2 + ze) / 2, 5.4, ze - zb - SW - 4.2, 'x+'); shade(xr - SW - 2.45, (zb + SW + 4.2 + ze) / 2, 5.4, ze - zb - SW - 4.2, 'x-');
-      // guard booth inside the gate, bins
-      const gb = box(2.0, 2.5, 2.0, st.M.wall, ux + GW / 2 + 2.2, 0.04, Z1 - 2.2); S.add(gb); S.add(box(2.2, 0.12, 2.2, st.M.roof, ux + GW / 2 + 2.2, 2.55, Z1 - 2.2));
-      const gw = new T.Mesh(new T.BoxGeometry(1.2, 0.7, 0.05), st.M.glass); gw.position.set(ux + GW / 2 + 2.2, 1.6, Z1 - 1.18); S.add(gw); st.windows.push(gw);
-      S.add(box(1.6, 1.2, 1.0, mat('#2f6b3a', {roughness: 0.6}), xl + 1.2, 0.04, ze + 3)); S.add(box(1.6, 1.2, 1.0, mat('#2f6b3a', {roughness: 0.6}), xl + 3.0, 0.04, ze + 3));
       bays.forEach((b, i) => {
         S.add(box(b.w, 0.13, b.d, mat('#d4d4cf'), b.sx, 0.04, b.sz)); // wheel stop
         if (![0, 2, 5, 7].includes((i + (ux > 0 ? 1 : 0)) % 9)) { if ((i + (ux > 0 ? 1 : 0)) % 9 === 4) st.free.push(Object.assign({ux}, b)); return; }
