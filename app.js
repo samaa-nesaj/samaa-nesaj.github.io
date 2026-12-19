@@ -57,7 +57,7 @@ function buildLand(lj) {
   landGeo = {
     parks: (lj.parks || []).map(p => ({kind: p.kind, path: path(p.outer), c: cen(p.outer)})),
     greens: (lj.greens || []).map(p => path(p.outer)),
-    offices: lj.offices ? {path: path(lj.offices.outer), c: cen(lj.offices.outer), outer: lj.offices.outer, label: lj.offices.label} : null
+    offices: lj.offices ? {path: path(lj.offices.outer), c: cen(lj.offices.outer), outer: lj.offices.outer, label: lj.offices.label, units: (lj.offices.units || []).map(u => ({co: u.co, path: path(u.poly)})), labels: lj.offices.labels || []} : null
   };
 }
 function buildGeometry(vj) {
@@ -173,7 +173,9 @@ function drawScene(c, vw, w, h, ratio, o) {
   if (landGeo) {
     for (const p of landGeo.parks) { c.fillStyle = p.kind === 'Up_Local_Mosque' ? '#F3ECDD' : p.kind === 'Up_Neighborhood_Park' ? '#CFE5C0' : '#DDEDD2'; c.fill(p.path); c.strokeStyle = p.kind === 'Up_Local_Mosque' ? '#CDBB94' : '#9CC488'; c.lineWidth = 0.9 * px; c.stroke(p.path); }
     c.fillStyle = '#C6E0B4'; for (const g of landGeo.greens) c.fill(g);
-    if (landGeo.offices) { const o = landGeo.offices; c.fillStyle = 'rgba(11,110,159,.07)'; c.fill(o.path); c.setLineDash([5 * px, 3 * px]); c.strokeStyle = '#0B6E9F'; c.lineWidth = 1.4 * px; c.stroke(o.path); c.setLineDash([]); }
+    if (landGeo.offices) { const o = landGeo.offices; c.fillStyle = '#ECE9E2'; c.fill(o.path); c.setLineDash([3 * px, 2 * px]); c.strokeStyle = '#5B6470'; c.lineWidth = 1.2 * px; c.stroke(o.path); c.setLineDash([]);
+      const UC = {SAMAA: '#CFE0C9', BCC: '#CBDCF0', NESAJ: '#C7E6EE'};
+      for (const u of o.units) { c.fillStyle = UC[u.co] || '#E5E7EB'; c.fill(u.path); c.strokeStyle = '#374151'; c.lineWidth = 0.9 * px; c.stroke(u.path); } }
   }
   if (vw.s > 0.35) lines('landscape', '#9DC48A', 0.6 * px);
   if (vw.s > 0.45) lines('minor', '#C3CAD2', 0.5 * px);
@@ -218,7 +220,9 @@ function drawScene(c, vw, w, h, ratio, o) {
   }
   if (landGeo && o.interactive) {
     const tag = (x, y, t, col) => { const sx = x * vw.s + vw.x, sy = y * vw.s + vw.y; if (sx < -80 || sx > w + 80 || sy < -20 || sy > h + 20) return; c.font = '700 ' + Math.max(10, Math.min(14, 9 * vw.s)).toFixed(1) + 'px Inter, system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.95)'; c.strokeText(t, sx, sy); c.fillStyle = col; c.fillText(t, sx, sy); };
-    if (landGeo.offices && vw.s > 0.32) { tag(landGeo.offices.c[0], landGeo.offices.c[1], 'Site offices · BCC & SAMAA', '#0B5F88'); if (vw.s > 0.6) tag(landGeo.offices.c[0], landGeo.offices.c[1] + 18 / vw.s, 'tap for 3D', '#0B6E9F'); }
+    if (landGeo.offices && vw.s > 0.32) { const o = landGeo.offices;
+      if (vw.s > 0.9) { for (const l of o.labels) tag(l.p[0], l.p[1], l.t, l.t === 'BCC' ? '#1E5AA8' : l.t === 'NESAJ' ? '#1B7A93' : '#2C4428'); tag(o.c[0], o.c[1] + 34 / vw.s, 'Site offices · tap for 3D', '#0B6E9F'); }
+      else tag(o.c[0], o.c[1], 'Site offices · tap for 3D', '#0B5F88'); }
     for (const p of landGeo.parks) if (p.kind === 'Up_Local_Mosque' && vw.s > 0.45) tag(p.c[0], p.c[1], 'Mosque', '#8A7448');
   }
   if (o.interactive && fs < 11 && w >= 500) {
@@ -297,7 +301,7 @@ async function open3D() {
     for (const g of villaGeo.values()) { const v = g.v; if (Math.hypot(v.labelX - cx, v.labelY - cy) < 1000) near.push({n: v.n, polys: v.polygons.map(p => p.outer), state: stateOf(v.n).state, col: colOf(stateOf(v.n).state)}); }
     const segs = name => { const out = []; const cells = bg && bg.groups[name]; if (!cells) return out; for (const a of cells) for (let i = 0; i < a.length; i += 4) { const mx = (a[i] + a[i + 2]) / 2, my = (a[i + 1] + a[i + 3]) / 2; if (Math.hypot(mx - cx, my - cy) < 1100) out.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return out; };
     Offices3D.open({compound: landGeo.offices.outer, centre: [cx, cy], villas: near, kerb: segs('kerb'), centreLines: segs('centre'), footpath: segs('footpath'), land: RAW.land,
-      stageTitle: M.STAGE_TITLE[stage], logos: {samaa: document.querySelector('.bar1 .logo') && document.querySelector('.bar1 .logo').src, bcc: document.querySelector('.mc img') && document.querySelector('.mc img').src}});
+      stageTitle: M.STAGE_TITLE[stage], logos: {samaa: document.querySelector('.bar1 .logo') && document.querySelector('.bar1 .logo').src, bcc: document.querySelector('.mc img') && document.querySelector('.mc img').src, nesaj: 'nesaj.png'}});
   } catch (e) { toast('3D view could not open: ' + (e.message || e), 6000); }
 }
 
