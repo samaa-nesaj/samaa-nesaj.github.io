@@ -290,14 +290,14 @@
       for (let z = zb + SW + 5.6; z <= ze - 1.3; z += 2.7) { bays.push({x: xl + SW + 2.45, z, ry: -Math.PI / 2, sx: xl + SW + 0.35, sz: z, w: 0.22, d: 1.6}); bays.push({x: xr - SW - 2.45, z, ry: Math.PI / 2, sx: xr - SW - 0.35, sz: z, w: 0.22, d: 1.6}); }
       bays.forEach((b, i) => {
         S.add(box(b.w, 0.13, b.d, mat('#d4d4cf'), b.sx, 0.04, b.sz)); // wheel stop
-        if ((i * 5 + (ux > 0 ? 2 : 0)) % 7 === 3) { st.free.push(Object.assign({ux}, b)); return; }
+        if (![0, 2, 5, 7].includes((i + (ux > 0 ? 1 : 0)) % 9)) { if ((i + (ux > 0 ? 1 : 0)) % 9 === 4) st.free.push(Object.assign({ux}, b)); return; }
         const c = car(colors[ci++ % colors.length]); c.position.set(b.x, 0.04, b.z); c.rotation.y = b.ry; S.add(c);
       });
     }
     // shared access road from the B01 road to both gates (compacted, darker gravel)
     const roadM = new T.MeshStandardMaterial({color: '#efe4cf', map: sn.map, bumpMap: sn.bump, bumpScale: 0.02, roughness: 1});
-    for (const q of [[[-3.5, Z1 + 7], [3.5, Z1 + 7], [3.5, Z1 + 37], [-3.5, Z1 + 37]], [[-24.5, Z1 + 7], [24.5, Z1 + 7], [24.5, Z1 + 13], [-24.5, Z1 + 13]], [[-24.5, Z1], [-17.5, Z1], [-17.5, Z1 + 13], [-24.5, Z1 + 13]], [[17.5, Z1], [24.5, Z1], [24.5, Z1 + 13], [17.5, Z1 + 13]]]) flat(q, roadM, 0.05);
-    for (let z = Z1 + 16; z < Z1 + 37; z += 6) for (const s of [-1, 1]) { const p = palm(); p.position.set(s * 6, 0, z); p.rotation.y = z; S.add(p); }
+    for (const q of [[[-24.5, Z1 + 7], [24.5, Z1 + 7], [24.5, Z1 + 13], [-24.5, Z1 + 13]], [[5, Z1 + 13], [12, Z1 + 13], [12, Z1 + 50], [5, Z1 + 50]], [[-24.5, Z1], [-17.5, Z1], [-17.5, Z1 + 13], [-24.5, Z1 + 13]], [[17.5, Z1], [24.5, Z1], [24.5, Z1 + 13], [17.5, Z1 + 13]]]) flat(q, roadM, 0.05);
+    for (let z = Z1 + 17; z < Z1 + 50; z += 6) for (const x of [2.5, 14.5]) { const p = palm(); p.position.set(x, 0, z); p.rotation.y = z; S.add(p); }
     // caravans: two U-shapes (3 along the back, 2 on each side), Nesaj on the left wing
     const desks = [];
     for (const u of data.land.offices.units) {
@@ -324,7 +324,7 @@
     st.movers = yards.map((Y, i) => {
       const fb = st.free.filter(b => b.ux === Y.ux); const b = fb[Math.floor(fb.length / 2)] || {x: Y.ux, z: -8, ry: Math.PI};
       const ent = [b.x - Math.sin(b.ry) * 6, b.z - Math.cos(b.ry) * 6];
-      const path = [[0, Z1 + 40], [0, Z1 + 10], [Y.ux, Z1 + 10], [Y.ux, Z1 + 3], [Y.ux, Z1 - 4], [Y.ux, Math.max(ent[1], -6)], ent, [b.x, b.z]];
+      const path = [[8.5, Z1 + 54], [8.5, Z1 + 10], [Y.ux, Z1 + 10], [Y.ux, Z1 + 3], [Y.ux, Z1 - 4], [Y.ux, Math.max(ent[1], -6)], ent, [b.x, b.z]];
       const m = car(i ? '#F1F1F1' : '#2F5D8A'); S.add(m);
       const hl = new T.SpotLight('#fff6d8', 0, 40, 0.5, 0.5); hl.position.set(0, 1, 2); hl.target.position.set(0, 0, 12); m.add(hl); m.add(hl.target);
       return {m, hl, path, off: i * 17, ux: Y.ux};
