@@ -135,7 +135,7 @@
     // entrance door (open), steps and a small canopy
     const doorM = st.M['door' + u.co] || (st.M['door' + u.co] = mat(co.band, {roughness: 0.5}));
     g.add(box(0.1, 2.25, 0.16, st.M.frame, -0.54, H0, 2.92)); g.add(box(0.1, 2.25, 0.16, st.M.frame, 0.51, H0, 2.92)); g.add(box(1.15, 0.12, 0.16, st.M.frame, -0.015, H0 + 2.2, 2.92));
-    const dp = new T.Group(); dp.position.set(-0.48, H0, 2.96); dp.rotation.y = 0.55; g.add(dp);
+    const dp = new T.Group(); dp.position.set(-0.47, H0, 3.0); dp.rotation.y = -(Math.PI - 0.1); g.add(dp); // entrance door folded back against the outside wall
     const leaf = box(0.92, 2.15, 0.05, doorM, 0.46, 0, 0); dp.add(leaf); const hd = box(0.14, 0.03, 0.06, st.M.steel, 0.82, 1.0, 0.05); dp.add(hd);
     const lamp = new T.Mesh(new T.BoxGeometry(0.35, 0.12, 0.16), st.M.lamp); lamp.position.set(0, H0 + 2.48, 3.0); g.add(lamp);
     g.add(box(1.6, 0.22, 1.2, st.M.step, 0, 0, 3.5)); g.add(box(1.6, 0.22, 0.6, st.M.step, 0, 0.22, 3.2));
@@ -147,7 +147,7 @@
     g.add(box(0.6, 1.5, 0.6, st.M.fridge, -1.55, H0, -1.6)); g.add(box(0.5, 0.3, 0.35, st.M.dark, -1.3, H0 + 0.9, -2.6));
     const wc = new T.Mesh(new T.CylinderGeometry(0.2, 0.17, 0.42, 14), st.M.white); wc.position.set(1.3, H0 + 0.21, -2.4); g.add(wc); g.add(box(0.45, 0.35, 0.18, st.M.white, 1.3, H0 + 0.4, -2.75));
     g.add(box(0.45, 0.15, 0.35, st.M.white, 0.35, H0 + 0.8, -2.65)); g.add(box(0.45, 0.6, 0.03, st.M.mirror, 0.35, H0 + 1.25, -2.83));
-    g.add(box(0.3, 1.1, 0.3, st.M.cooler, 1.5, H0, 2.5)); // water cooler in the lobby
+    g.add(box(0.3, 1.1, 0.3, st.M.cooler, 0.5, H0, 0.25)); // water cooler in the lobby, clear of the doors
     // two engineers' desks in each office: laptop + 3 chairs each
     // each office: two desks in opposite corners (clear of the door), engineer's chair against the wall
     inst.push({x: -2.78, z: -1.95, ry: 0}, {x: -5.15, z: 1.95, ry: Math.PI}, {x: 2.67, z: -1.95, ry: 0}, {x: 5.15, z: 1.95, ry: Math.PI});
@@ -155,8 +155,9 @@
     const inDoor = (px, pz, w, ry, open) => { const d = new T.Group(); d.position.set(px, H0, pz); d.rotation.y = ry; g.add(d);
       d.add(box(0.08, 2.15, 0.14, st.M.frame, 0, 0, 0)); d.add(box(0.08, 2.15, 0.14, st.M.frame, w, 0, 0)); d.add(box(w + 0.08, 0.1, 0.14, st.M.frame, w / 2, 2.1, 0));
       const h = new T.Group(); h.position.set(0.04, 0, 0); h.rotation.y = open; d.add(h); h.add(box(w - 0.1, 2.05, 0.045, st.M.innerDoor, (w - 0.1) / 2 + 0.02, 0, 0)); h.add(box(0.12, 0.03, 0.05, st.M.steel, w - 0.22, 1.0, 0.05)); };
-    inDoor(-1.93, 1.6, 1.12, Math.PI / 2, -0.5); inDoor(1.82, 2.72, 1.12, -Math.PI / 2, -0.5);
-    inDoor(0.8, 0.01, 0.88, 0, 0.45);
+    // office doors hinge on the front side and open flat against the long front wall
+    inDoor(-1.93, 2.75, 1.12, Math.PI / 2, Math.PI / 2 * 0.97); inDoor(1.82, 2.75, 1.12, Math.PI / 2, -Math.PI / 2 * 0.97);
+    inDoor(1.68, 0.01, 0.88, Math.PI, -Math.PI / 2 * 0.97); // WC door opens flat against the long partition
     // framed pictures and a whiteboard on the office walls
     const pic = (px, pz, ry, w, h, m) => { const f = box(w + 0.1, h + 0.1, 0.03, st.M.picFrame, 0, 0, 0); const p = new T.Group(); p.position.set(px, H0 + 1.55 - (h + 0.1) / 2, pz); p.rotation.y = ry; p.add(f); const art = new T.Mesh(new T.PlaneGeometry(w, h), m); art.position.set(0, (h + 0.1) / 2, 0.02); p.add(art); g.add(p); };
     const arts = st.arts, k0 = (u.x * 7 + u.z * 3) | 0;
@@ -348,7 +349,7 @@
     }
     furnish(S, desks);
     // company signs: on the roof of the middle caravan, and on each gate
-    const roofSign = (src, x, z, ry, band, title, w) => { const s = sign(src, w || 5.6, 2.1, band); s.position.set(x, 3.6, z); s.rotation.y = ry; S.add(s); for (const k of [-1, 1]) S.add(box(0.1, 0.55, 0.1, mat('#5B6470'), x + Math.cos(ry) * k * 2.4, 3.1, z - Math.sin(ry) * k * 2.4)); s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Offices of ' + title + '.'}; }); };
+    const roofSign = (src, x, z, ry, band, title, w) => { const s = sign(src, w || 5.6, 2.1, band); s.position.set(x, 3.6, z); s.rotation.y = ry; S.add(s); st.roofs.push(s); for (const k of [-1, 1]) { const p = box(0.1, 0.55, 0.1, mat('#5B6470'), x + Math.cos(ry) * k * 2.4, 3.1, z - Math.sin(ry) * k * 2.4); S.add(p); st.roofs.push(p); } s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Offices of ' + title + '.'}; }); };
     roofSign(data.logos.samaa, -21, -18.6, 0, '#2C4428', 'SAMAA Engineering Consultation');
     roofSign(data.logos.bcc, 21, -18.6, 0, '#1E5AA8', 'BCC — Main contractor');
     roofSign(data.logos.nesaj, -36.4, -4, Math.PI / 2, '#1B7A93', 'NESAJ');
