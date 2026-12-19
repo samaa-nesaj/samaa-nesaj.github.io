@@ -48,6 +48,18 @@ function setSync(kind, text) { $('syncDot').className = 'dot' + (kind === 'on' ?
 
 // ---------------- geometry ----------------
 let blocksGeo = new Map();
+let landGeo = null;
+/** Landscape (parks, planted strips, mosque plot) and the site-offices compound, as map paths. */
+function buildLand(lj) {
+  if (!lj) return;
+  const path = arr => { const p = new Path2D(); p.moveTo(arr[0], arr[1]); for (let i = 2; i < arr.length; i += 2) p.lineTo(arr[i], arr[i + 1]); p.closePath(); return p; };
+  const cen = arr => { let x = 0, y = 0, n = arr.length / 2; for (let i = 0; i < arr.length; i += 2) { x += arr[i]; y += arr[i + 1]; } return [x / n, y / n]; };
+  landGeo = {
+    parks: (lj.parks || []).map(p => ({kind: p.kind, path: path(p.outer), c: cen(p.outer)})),
+    greens: (lj.greens || []).map(p => path(p.outer)),
+    offices: lj.offices ? {path: path(lj.offices.outer), c: cen(lj.offices.outer), outer: lj.offices.outer, label: lj.offices.label} : null
+  };
+}
 function buildGeometry(vj) {
   layout = vj;
   for (const v of vj.villas) {
@@ -158,14 +170,19 @@ function drawScene(c, vw, w, h, ratio, o) {
     for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) { const a = cells[r * bg.cols + cc]; for (let i = 0; i < a.length; i += 4) { c.moveTo(a[i], a[i + 1]); c.lineTo(a[i + 2], a[i + 3]); } }
     c.strokeStyle = color; c.lineWidth = lw; c.stroke();
   };
-  if (vw.s > 0.45) lines('landscape', '#D3DBD0', 0.5 * px);
+  if (landGeo) {
+    for (const p of landGeo.parks) { c.fillStyle = p.kind === 'Up_Local_Mosque' ? '#F3ECDD' : p.kind === 'Up_Neighborhood_Park' ? '#CFE5C0' : '#DDEDD2'; c.fill(p.path); c.strokeStyle = p.kind === 'Up_Local_Mosque' ? '#CDBB94' : '#9CC488'; c.lineWidth = 0.9 * px; c.stroke(p.path); }
+    c.fillStyle = '#C6E0B4'; for (const g of landGeo.greens) c.fill(g);
+    if (landGeo.offices) { const o = landGeo.offices; c.fillStyle = 'rgba(11,110,159,.07)'; c.fill(o.path); c.setLineDash([5 * px, 3 * px]); c.strokeStyle = '#0B6E9F'; c.lineWidth = 1.4 * px; c.stroke(o.path); c.setLineDash([]); }
+  }
+  if (vw.s > 0.35) lines('landscape', '#9DC48A', 0.6 * px);
   if (vw.s > 0.45) lines('minor', '#C3CAD2', 0.5 * px);
   if (vw.s > 1.8) lines('cars', '#B9C1CA', 0.45 * px);
-  if (vw.s > 0.5) lines('marking', '#9AA2AD', 0.6 * px);
-  lines('centre', '#A3ABB5', Math.max(0.6 * px, 0.15));
+  if (vw.s > 0.4) lines('marking', '#7F8997', 0.75 * px);
   lines('plots', '#98A2AE', Math.max(0.7 * px, 0.18));
-  lines('footpath', '#6F7987', Math.max(0.8 * px, 0.2));
-  lines('kerb', '#27313D', Math.max(1.3 * px, 0.4));
+  lines('footpath', '#566273', Math.max(1.0 * px, 0.25));
+  lines('kerb', '#141B24', Math.max(1.9 * px, 0.55));
+  c.setLineDash(vw.s > 0.5 ? [7 * px, 5 * px] : []); lines('centre', '#D89B12', Math.max(1.1 * px, 0.25)); c.setLineDash([]);
   const dim = !!filter && o.interactive;
   c.lineJoin = 'round';
   for (const g of villaGeo.values()) {
@@ -198,6 +215,11 @@ function drawScene(c, vw, w, h, ratio, o) {
       c.fillStyle = '#000'; c.fillText(String(g.v.n), sx, sy);
     }
     c.globalAlpha = 1;
+  }
+  if (landGeo && o.interactive) {
+    const tag = (x, y, t, col) => { const sx = x * vw.s + vw.x, sy = y * vw.s + vw.y; if (sx < -80 || sx > w + 80 || sy < -20 || sy > h + 20) return; c.font = '700 ' + Math.max(10, Math.min(14, 9 * vw.s)).toFixed(1) + 'px Inter, system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.95)'; c.strokeText(t, sx, sy); c.fillStyle = col; c.fillText(t, sx, sy); };
+    if (landGeo.offices && vw.s > 0.32) { tag(landGeo.offices.c[0], landGeo.offices.c[1], 'Site offices · BCC & SAMAA', '#0B5F88'); if (vw.s > 0.6) tag(landGeo.offices.c[0], landGeo.offices.c[1] + 18 / vw.s, 'tap for 3D', '#0B6E9F'); }
+    for (const p of landGeo.parks) if (p.kind === 'Up_Local_Mosque' && vw.s > 0.45) tag(p.c[0], p.c[1], 'Mosque', '#8A7448');
   }
   if (o.interactive && fs < 11 && w >= 500) {
     c.font = '700 11px Inter, system-ui, sans-serif';
@@ -255,11 +277,28 @@ function onTap(x, y) {
   lastTap = {t: now, x, y};
   clearTimeout(tapTimer);
   tapTimer = setTimeout(() => {
-    const n = hit((x - view.x) / view.s, (y - view.y) / view.s, 14 / view.s);
-    if (!n) return;
+    const wx = (x - view.x) / view.s, wy = (y - view.y) / view.s;
+    const n = hit(wx, wy, 14 / view.s);
+    if (!n) { if (!selectMode && landGeo && landGeo.offices && $('cv').getContext('2d').isPointInPath(landGeo.offices.path, wx, wy)) open3D(); return; }
     if (selectMode) { if (selection.has(n)) selection.delete(n); else selection.add(n); draw(); renderSelBar(); return; }
     openSheet(n);
   }, 260);
+}
+
+// ---------------- 3D site offices ----------------
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src)); document.head.appendChild(s); });
+async function open3D() {
+  if (!landGeo || !landGeo.offices) return toast('The drawing is still loading');
+  toast('Opening the 3D view…');
+  try {
+    if (!window.THREE) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    if (!window.Offices3D) await loadScript('offices3d.js?v=' + (window.__V3D || '1'));
+    const near = []; const [cx, cy] = landGeo.offices.c;
+    for (const g of villaGeo.values()) { const v = g.v; if (Math.hypot(v.labelX - cx, v.labelY - cy) < 1000) near.push({n: v.n, polys: v.polygons.map(p => p.outer), state: stateOf(v.n).state, col: colOf(stateOf(v.n).state)}); }
+    const segs = name => { const out = []; const cells = bg && bg.groups[name]; if (!cells) return out; for (const a of cells) for (let i = 0; i < a.length; i += 4) { const mx = (a[i] + a[i + 2]) / 2, my = (a[i + 1] + a[i + 3]) / 2; if (Math.hypot(mx - cx, my - cy) < 1100) out.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return out; };
+    Offices3D.open({compound: landGeo.offices.outer, centre: [cx, cy], villas: near, kerb: segs('kerb'), centreLines: segs('centre'), footpath: segs('footpath'), land: RAW.land,
+      stageTitle: M.STAGE_TITLE[stage], logos: {samaa: document.querySelector('.bar1 .logo') && document.querySelector('.bar1 .logo').src, bcc: document.querySelector('.mc img') && document.querySelector('.mc img').src}});
+  } catch (e) { toast('3D view could not open: ' + (e.message || e), 6000); }
 }
 
 // ---------------- header, tabs, counts ----------------
@@ -495,6 +534,8 @@ $('bFit').onclick = () => fit(blockFocus ? blockBounds(blockFocus) : null);
 $('bIn').onclick = () => zoomAt(W / 2, H / 2, 1.6);
 $('bOut').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.6);
 $('bSel').onclick = e => { if (!canWrite) { toast('View only'); return; } selectMode = !selectMode; e.currentTarget.setAttribute('aria-pressed', selectMode); if (!selectMode) selection.clear(); renderSelBar(); draw(); toast(selectMode ? 'Tap villas or pick a block to select them' : 'Selection off'); };
+$('b3d').onclick = () => open3D();
+if (window.__O3D_TEST) window.__map = {go: (x, y, s) => { const r = $('cv').getBoundingClientRect(); view.s = s; view.x = r.width / 2 - x * s; view.y = r.height / 2 - y * s; draw(); }};
 $('bFull').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await $('fig').requestFullscreen(); } catch (e) { toast('Full screen is not available here'); } };
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const n = M.normalizeSearch(e.target.value); if (n) { locate(n); openSheet(n); } else toast('Enter a villa number from 1 to 352'); });
@@ -959,7 +1000,7 @@ async function buildPage(live) {
   const js = o => JSON.stringify(o).replace(/</g, '\\u003c');
   const bg = {w: RAW.bg.w, h: RAW.bg.h, scale: RAW.bg.scale, rotation: RAW.bg.rotation, groups: {}};
   for (const [k, g] of Object.entries(RAW.bg.groups)) if (k !== 'cars') bg.groups[k] = g;
-  const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, bg, docs: [...docs.values()], meta, history: history.slice(0, 20)};
+  const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, land: RAW.land, bg, docs: [...docs.values()], meta, history: history.slice(0, 20)};
   let page = src.index;
   if (!live) page = page.replace(/<script src="https:\/\/cdnjs[^"]*"><\/script>/, '');
   page = page.replace(/<script src="(config|ghdb)\.js(\?v=\w+)?"><\/script>/g, '');
@@ -1075,9 +1116,9 @@ applyStageColours(); renderTabs(); renderSecNav(); renderStats(); renderSection(
 new ResizeObserver(resize).observe($('fig'));
 (async () => {
   try {
-    const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
-    const [vj, bj, kj] = SNAP ? [SNAP.villas, SNAP.bg, SNAP.blocks] : await Promise.all([get('villas.json'), get('bg.json'), get('blocks.json')]);
-    buildGeometry(vj); buildBackground(bj); buildBlocks(kj); RAW = {bg: bj, blocks: kj};
+    const get = f => fetch(f + (window.__DV ? '?v=' + window.__DV : '')).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
+    const [vj, bj, kj, lj] = SNAP ? [SNAP.villas, SNAP.bg, SNAP.blocks, SNAP.land] : await Promise.all([get('villas.json'), get('bg.json'), get('blocks.json'), get('land.json').catch(() => null)]);
+    buildGeometry(vj); buildBackground(bj); buildBlocks(kj); buildLand(lj); RAW = {bg: bj, blocks: kj, land: lj};
     { const d = vj.meta.northDeg || 0, r = d * Math.PI / 180; $('northArrow').setAttribute('transform', 'rotate(' + d + ' 24 24)'); $('northN').setAttribute('x', (24 + 18 * Math.sin(r)).toFixed(1)); $('northN').setAttribute('y', (24 - 18 * Math.cos(r)).toFixed(1)); }
     $('loadMsg').textContent = 'Pinch / scroll to zoom · tap a villa'; setTimeout(() => $('loadMsg').classList.add('hidden'), 5000);
     resize(); fit();
