@@ -26,7 +26,7 @@ let db = null, userCap = null, downloads = null, myId = null, canWrite = false;
 let filter = null, selected = null, selectMode = false, blockFocus = null, showNums = true;
 const selection = new Set();
 const cache = new Map();
-let curSec = ['import','requests','blocks','reports','history'].includes(store.get('sec')) ? store.get('sec') : 'import';
+let curSec = ['import','requests','queue','blocks','reports','history'].includes(store.get('sec')) ? store.get('sec') : 'import';
 
 function stateOf(n, st) {
   st = st || stage;
@@ -653,7 +653,7 @@ $('modal').addEventListener('click', e => { if (e.target.closest('[data-close]')
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('modal').classList.contains('hidden') && !$('modal').dataset.locked) hideModal(); else if (selected) closeSheet(); } });
 
 // ---------------- sections ----------------
-const SECS = [['import', 'Import file'], ['requests', 'Requests'], ['blocks', 'Blocks'], ['reports', 'Reports'], ['history', 'History & settings']];
+const SECS = [['import', 'Import file'], ['requests', 'Requests'], ['queue', 'Review queue'], ['blocks', 'Blocks'], ['reports', 'Reports'], ['history', 'History & settings']];
 function renderSecNav() { $('secnav').innerHTML = SECS.filter(([k]) => canWrite || (k !== 'import' && k !== 'history')).map(([k, t]) => '<button role="tab" data-sec="' + k + '" aria-selected="' + (k === curSec) + '">' + t + '</button>').join(''); }
 $('secnav').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) switchSec(b.dataset.sec); });
 function switchSec(k) { curSec = k; store.set('sec', k); renderSecNav(); renderSection(); }
@@ -662,6 +662,7 @@ function renderSection() {
   if (!canWrite && (curSec === 'import' || curSec === 'history')) curSec = 'requests';
   if (curSec === 'import') renderImport(p);
   else if (curSec === 'requests') { if (!$('rq')) renderRequestsShell(p); renderRequests(); }
+  else if (curSec === 'queue') renderQueue(p);
   else if (curSec === 'blocks') renderBlocks(p);
   else if (curSec === 'reports') renderReports(p);
   else renderHistory(p);
@@ -940,6 +941,74 @@ function previewList(out) {
   const b = $('iApplyL'); if (b) b.onclick = async () => { await applyManual(list, 'From ' + imp.name, imp.name + ' (status list)'); imp = null; renderSection(); };
 }
 
+// ----- Review queue: Procore ball-in-court summary per reviewer -----
+let summaries = [], sumSel = null;
+const firstName = s => { const w = String(s).replace(/^(eng|mr|mrs|ms|dr)\.?\s+/i, '').trim().split(/\s+/); return w[0] || s; };
+const sumTotals = s => { const t = {snags: 0, requests: 0, asbuilt: 0}; for (const r of s.reviewers || []) if (!/makki/i.test(r.name)) { t.snags += +r.snags || 0; t.requests += +r.requests || 0; t.asbuilt += +r.asbuilt || 0; } return t; };
+/** Movement since the previous summary: queue changes per reviewer, with hand-overs matched between reviewers. */
+function sumMovement(cur, prev) {
+  const P = {}; for (const r of (prev && prev.reviewers) || []) P[r.name] = r;
+  const cats = [['requests', 'WIRs', 'Requests'], ['snags', 'Snags', 'Snags'], ['asbuilt', 'as-built drawings', 'As-Built']];
+  const out = {}; for (const r of cur.reviewers) out[r.name] = {d: {}, notes: []};
+  for (const [k, label] of cats) {
+    const dec = [], inc = [];
+    for (const r of cur.reviewers) { const d = (+r[k] || 0) - (+(P[r.name] || {})[k] || 0); out[r.name].d[k] = prev ? d : 0; if (!prev) continue; if (d < 0) dec.push({r, left: -d}); else if (d > 0) inc.push({r, left: d}); }
+    const pass = (a, b) => { const m = Math.min(a.left, b.left); if (!m) return; out[a.r.name].notes.push(m + ' ' + label + ' → ' + firstName(b.r.name)); out[b.r.name].notes.push(m + ' ' + label + ' received from ' + firstName(a.r.name)); a.left -= m; b.left -= m; };
+    for (const a of dec) for (const b of inc) if (a.left && a.left === b.left) pass(a, b);          // exact hand-overs first
+    for (const a of dec) if (!/makki/i.test(a.r.name)) for (const b of inc) pass(a, b);            // then partial ones; the final approver's drop is work leaving the queue
+    for (const a of dec) if (a.left) out[a.r.name].notes.push(a.left + ' ' + label + ' out of queue');
+    for (const b of inc) if (b.left) out[b.r.name].notes.push(b.left + ' new ' + label);
+  }
+  return out;
+}
+function sumText(s, prev) {
+  const mv = sumMovement(s, prev), t = sumTotals(s), pt = prev ? sumTotals(prev) : null; const sg = v => v > 0 ? '+' + v : String(v);
+  const ch = (k, l) => l + ' ' + t[k] + (pt ? ' (' + (t[k] === pt[k] ? 'unchanged' : sg(t[k] - pt[k])) + ')' : '');
+  const L = ['*Nesaj Sadayem | Procore Summary*', 'As of ' + fmtDT(s.asOf), '', ch('requests', 'Requests') + ' | ' + ch('snags', 'Snags') + ' | ' + ch('asbuilt', 'As-Built'), ''];
+  for (const r of s.reviewers) { const m = mv[r.name]; L.push('• ' + r.name + ': ' + (+r.snags || 0) + ' Snags · ' + (+r.requests || 0) + ' Requests · ' + (+r.asbuilt || 0) + ' As-Built' + (m.notes.length ? ' — ' + m.notes.join('; ') : '')); }
+  L.push('', 'Review team totals (excluding Makki): ' + t.snags + ' Snags | ' + t.requests + ' Requests' + (s.wirs != null ? ' (' + s.wirs + ' WIRs + ' + (s.mirs || 0) + ' MIRs)' : '') + ' | ' + t.asbuilt + ' As-Built Drawings');
+  return L.join('\n');
+}
+function renderQueue(p) {
+  if (!summaries.length) { p.innerHTML = '<div class="panel"><h2>Review queue</h2><p class="muted">No Procore summary yet.</p>' + (canWrite ? '<div class="row"><button class="btn pri" id="sqNew">Add a summary</button></div>' : '') + '</div>'; if ($('sqNew')) $('sqNew').onclick = () => editSummary(null); return; }
+  const i = Math.max(0, summaries.findIndex(s => s.id === sumSel)); const s = summaries[i], prev = summaries[i + 1] || null;
+  const mv = sumMovement(s, prev), t = sumTotals(s), pt = prev ? sumTotals(prev) : null; const sg = v => v > 0 ? '+' + v : String(v);
+  const ch = (k, l) => '<b>' + l + ' ' + t[k] + '</b> <span class="muted">' + (pt ? '(' + (t[k] === pt[k] ? 'unchanged' : sg(t[k] - pt[k])) + ')' : '') + '</span>';
+  p.innerHTML = '<div class="panel sq"><div class="sqh"><div><h2 style="margin:0">Nesaj Sadayem | Procore Summary</h2><div class="sqas">As of ' + esc(fmtDT(s.asOf)) + ' · Riyadh (UTC+3)</div></div>' +
+    (summaries.length > 1 ? '<select class="in" id="sqPick">' + summaries.map(x => '<option value="' + esc(x.id) + '"' + (x === s ? ' selected' : '') + '>' + esc(fmtDT(x.asOf)) + '</option>').join('') + '</select>' : '') + '</div>' +
+    '<p class="muted" style="margin:6px 0">Open records in Ball in Court · Requests = WIRs + MIRs</p>' +
+    '<div class="sqk"><span class="sqkt">Key change</span> <span class="muted">' + (prev ? 'vs ' + esc(fmtDT(prev.asOf)) : 'first summary') + '</span><div>' + ch('requests', 'Requests') + ' · ' + ch('snags', 'Snags') + ' · ' + ch('asbuilt', 'As-Built') + '</div></div>' +
+    '<div class="scroll"><table class="sqt"><thead><tr><th>Reviewer</th><th>Snags</th><th>Inspection requests</th><th>As-built drawings</th><th>Movement</th></tr></thead><tbody>' +
+    s.reviewers.map(r => { const m = mv[r.name]; const moved = Object.values(m.d).some(v => v);
+      return '<tr class="' + (moved ? 'mv' : '') + '"><td><b>' + esc(r.name) + '</b></td><td class="n">' + (+r.snags || 0) + '</td><td class="n">' + (+r.requests || 0) + '</td><td class="n">' + (+r.asbuilt || 0) + '</td><td><div class="sqm">Requests ' + sg(m.d.requests || 0) + ' | Snags ' + sg(m.d.snags || 0) + (m.d.asbuilt ? ' | As-Built ' + sg(m.d.asbuilt) : '') + '</div><div class="muted">' + esc(prev ? (m.notes.length ? m.notes.join('; ') + '.' : 'No movement since the previous update.') : '—') + '</div></td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    '<div class="sqk"><span class="sqkt">Review team totals</span> <span class="muted">(excluding Makki)</span><div><b>' + t.snags + ' Snags | ' + t.requests + ' Requests' + (s.wirs != null ? ' (' + s.wirs + ' WIRs + ' + (s.mirs || 0) + ' MIRs)' : '') + ' | ' + t.asbuilt + ' As-Built Drawings</b></div></div>' +
+    '<div class="row"><button class="btn pri" id="sqCopy">Copy for WhatsApp</button>' + (canWrite ? '<button class="btn" id="sqNew">New summary</button><button class="btn" id="sqEdit">Edit this one</button>' : '') + '</div></div>';
+  if ($('sqPick')) $('sqPick').onchange = e => { sumSel = e.target.value; renderQueue(p); };
+  $('sqCopy').onclick = () => copy(sumText(s, prev));
+  if ($('sqNew')) $('sqNew').onclick = () => editSummary(null);
+  if ($('sqEdit')) $('sqEdit').onclick = () => editSummary(s);
+}
+/** Type a summary in by hand (reviewer queues from Procore). */
+function editSummary(s) {
+  const base = s || (summaries[0] ? {reviewers: summaries[0].reviewers.map(r => ({name: r.name, snags: r.snags, requests: r.requests, asbuilt: r.asbuilt})), wirs: null, mirs: null} : {reviewers: [{name: 'Eng. Ahmed Makki', snags: 0, requests: 0, asbuilt: 0}]});
+  const now = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 16);
+  const row = r => '<tr><td><input class="in" data-f="name" value="' + esc(r.name || '') + '"></td>' + ['snags', 'requests', 'asbuilt'].map(f => '<td><input class="in" type="number" min="0" style="width:72px" data-f="' + f + '" value="' + (+r[f] || 0) + '"></td>').join('') + '</tr>';
+  showModal('<h2>' + (s ? 'Edit summary' : 'New summary') + '</h2><label class="row">As of (Riyadh) <input class="in" type="datetime-local" id="sqAt" value="' + (s ? new Date(new Date(s.asOf).getTime() + 3 * 3600e3).toISOString().slice(0, 16) : now) + '"></label>' +
+    '<div class="scroll"><table id="sqRows"><thead><tr><th>Reviewer</th><th>Snags</th><th>Requests</th><th>As-built</th></tr></thead><tbody>' + base.reviewers.map(row).join('') + '</tbody></table></div>' +
+    '<div class="row"><button class="btn" id="sqAdd">Add reviewer</button><label>WIRs <input class="in" type="number" id="sqW" style="width:80px" value="' + (base.wirs != null ? base.wirs : '') + '"></label><label>MIRs <input class="in" type="number" id="sqM" style="width:70px" value="' + (base.mirs != null ? base.mirs : '') + '"></label></div>' +
+    '<p class="muted">Leave a reviewer’s name empty to remove the row. Totals leave out Eng. Makki.</p><div class="row"><button class="btn pri" id="sqSave">Save</button><button class="btn" data-close>Cancel</button></div>');
+  $('sqAdd').onclick = () => $('sqRows').querySelector('tbody').insertAdjacentHTML('beforeend', row({name: ''}));
+  $('sqSave').onclick = async () => {
+    const reviewers = [...$('sqRows').querySelectorAll('tbody tr')].map(tr => { const o = {}; tr.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.dataset.f === 'name' ? i.value.trim() : Math.max(0, +i.value || 0)); return o; }).filter(r => r.name);
+    const at = $('sqAt').value; const asOf = at ? new Date(at + ':00+03:00').toISOString() : nowIso();
+    const w = $('sqW').value, m = $('sqM').value;
+    const doc = clean({asOf, reviewers, wirs: w === '' ? null : +w, mirs: m === '' ? null : +m, by: myId, at: nowIso(), source: s ? s.source || 'typed' : 'typed'});
+    const id = s ? s.id : 'sq' + Date.now().toString(36);
+    try { await db.doc('summaries/' + id).set(doc); if (db.flush) await db.flush(); hideModal(); sumSel = id; toast('Summary saved'); renderSection(); } catch (e) { toast('Not saved: ' + (e.message || e), 6000); }
+  };
+}
+
 // ----- Requests -----
 function renderRequestsShell(p) {
   p.innerHTML = '<div class="panel"><h2>Requests</h2><p class="muted">Type a villa number (e.g. 53) to see all its requests, or words such as “Internal Painting” to search every villa.</p>' +
@@ -1063,7 +1132,7 @@ async function buildPage(live) {
   const js = o => JSON.stringify(o).replace(/</g, '\\u003c');
   const bg = {w: RAW.bg.w, h: RAW.bg.h, scale: RAW.bg.scale, rotation: RAW.bg.rotation, groups: {}};
   for (const [k, g] of Object.entries(RAW.bg.groups)) if (k !== 'cars') bg.groups[k] = g;
-  const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, land: RAW.land, bg, docs: [...docs.values()], meta, history: history.slice(0, 20)};
+  const snap = {madeAt: nowIso(), sig: dataSig(), villas: layout, blocks: RAW.blocks, land: RAW.land, bg, docs: [...docs.values()], meta, history: history.slice(0, 20), summaries: summaries.slice(0, 10)};
   let page = src.index;
   if (!live) page = page.replace(/<script src="https:\/\/cdnjs[^"]*"><\/script>/, '');
   page = page.replace(/<script src="(config|ghdb)\.js(\?v=\w+)?"><\/script>/g, '');
@@ -1170,7 +1239,7 @@ const SNAP0 = window.__SNAPSHOT || null; let SNAP = SNAP0; let LIVE_DB = false; 
 function snapDb(S) {
   const wrap = o => ({id: o.id || ('v' + o.n), data: () => o});
   const q = list => ({orderBy: () => q(list), limit: () => q(list), get: async () => ({docs: list.map(wrap), metadata: {fromCache: false}}), onSnapshot: cb => { setTimeout(() => cb({docs: list.map(wrap), metadata: {fromCache: false}}), 0); return () => {}; }});
-  return {collection: p => q(p === 'villas' ? S.docs : p === 'imports' ? S.history : []),
+  return {collection: p => q(p === 'villas' ? S.docs : p === 'imports' ? S.history : p === 'summaries' ? (S.summaries || []) : []),
     doc: () => ({get: async () => ({exists: true, data: () => S.meta}), onSnapshot: cb => { setTimeout(() => cb({exists: true, data: () => S.meta, metadata: {fromCache: false}}), 0); return () => {}; }, set: async () => { throw new Error('Snapshot file: view only'); }})};
 }
 if (SNAP) document.body.classList.add('snap');
@@ -1200,6 +1269,7 @@ function connect(dbx, label) {
     for (const d of snap.docs) { const v = d.data(); if (v && v.n) docs.set(v.n, v); }
     setSync('on', label || (snap.metadata && snap.metadata.fromCache ? 'Synced (cached)' : 'Live · synced')); dataChanged(); renderPubBar();
   }, err => setSync('err', 'Sync error: ' + (err && err.message || err))));
+  unsubs.push(db.collection('summaries').onSnapshot(s => { summaries = s.docs.map(d => Object.assign({id: d.id}, d.data())).sort((x, y) => (y.asOf || '').localeCompare(x.asOf || '')); if (curSec === 'queue') renderSection(); }, () => {}));
   unsubs.push(db.doc('meta/project').onSnapshot(s => { meta = s.exists ? s.data() : {}; metaLoaded = !(s.metadata && s.metadata.fromCache); dataChanged(); renderPubBar(); }, () => {}));
   unsubs.push(db.collection('imports').orderBy('at', 'desc').limit(40).onSnapshot(s => { history = s.docs.map(d => Object.assign({id: d.id}, d.data())); if (curSec === 'history') renderSection(); }, () => {}));
 }
