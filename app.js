@@ -793,6 +793,8 @@ function renderImportBody() {
   const attention = res.groups.flatMap(g => g.pv.rows.filter(r => !['NEW', 'UPDATED', 'UNCHANGED'].includes(r.outcome) && r.outcome !== 'DUPLICATE_IN_FILE'));
   const unS = [...new Set(res.groups.flatMap(g => g.pv.unS))], unR = [...new Set(res.groups.flatMap(g => g.pv.unR))];
   const warnings = [...new Set(res.groups.flatMap(g => g.pv.warnings))];
+  const stale = staleStages(imp, res);
+  if (stale.length) warnings.unshift('This sheet is dated ' + fmtD(imp.fileDate) + ', older than the last ' + stale.map(s => M.STAGE_TITLE[s] + ' sheet uploaded (' + fmtD((meta.lastFileDate || {})[s]) + ')').join(', ') + '. Applying it would bring back older statuses.');
   const total = res.groups.reduce((a, g) => a + g.commit.length, 0);
   const mapOpt = (vals, cur) => '<option value="">— choose —</option>' + vals.map(v => '<option' + (v === cur ? ' selected' : '') + '>' + v + '</option>').join('');
   const fOpts = cur => '<option value="">— ignore —</option>' + Object.entries(M.FIELDS).map(([k, v]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(v[0]) + '</option>').join('');
@@ -830,7 +832,11 @@ function renderImportBody() {
   const sh = $('iSheet'); if (sh) sh.onchange = e => { setSheetOn(imp, e.target.value); rer(); };
   $('iTitleQ').onchange = e => { imp.titleQ = e.target.value; rer(); };
   $('iCancel').onclick = () => { imp = null; renderSection(); };
-  $('iApply').onclick = () => applyImport(imp);
+  $('iApply').onclick = () => {
+    const st = staleStages(imp, computeImport(imp)); if (!st.length) return applyImport(imp);
+    showModal('<h2>Older sheet</h2><p>This sheet is dated ' + esc(fmtD(imp.fileDate)) + ', but a newer ' + esc(st.map(s => M.STAGE_TITLE[s]).join(', ')) + ' sheet (' + esc(fmtD((meta.lastFileDate || {})[st[0]])) + ') is already on the map. Applying it can turn approved villas back to orange.</p><div class="row"><button class="btn" id="stYes">Apply anyway</button><button class="btn pri" data-close>Cancel</button></div>');
+    $('stYes').onclick = () => { hideModal(); applyImport(imp); };
+  };
 }
 function rowsTable(rows, editable, title) {
   if (!rows.length) return '';
@@ -857,10 +863,61 @@ async function applyImport(o, silent) {
     if (!silent) toast('Nothing new in this file — the map is already up to date'); imp = silent ? imp : null; if (!silent) renderSection(); return true;
   }
   const label = o.name + ' → ' + res.groups.map(g => M.STAGE_TITLE[g.stage]).join(', ');
-  const ok = await saveBatch(next, {kind: 'import', label, file: o.name, fileDate: o.fileDate || null, stages: res.groups.map(g => g.stage), counts,
+  const changes = importChanges(res.groups.map(g => g.stage), next);
+  const ok = await saveBatch(next, {kind: 'import', label, changes, file: o.name, fileDate: o.fileDate || null, stages: res.groups.map(g => g.stage), counts,
     filters: {disciplines: o.disc ? [...o.disc] : null, title: o.titleQ || null, villasSetByYou: Object.keys(o.ovr).filter(k => o.ovr[k]).length}, metaPatch});
-  if (ok && !silent) { imp = null; renderSection(); }
+  if (ok && !silent) { imp = null; renderSection(); showChanges(changes, o.fileDate); }
   return ok;
+}
+/** What this upload changes on the map, per stage: approved today, sent back, new requests, resubmitted, and any that lost their approval. */
+function staleStages(o, res) { const l = meta.lastFileDate || {}; return o && o.fileDate ? res.groups.map(g => g.stage).filter(s => l[s] && l[s] > o.fileDate) : []; }
+function importChanges(stages, next) {
+  const out = {};
+  for (const st of stages) {
+    if (st === 'SUBMITTALS') continue;
+    const after = n => { const d = next.get(n) || docs.get(n); const man = d && d.st && d.st[st]; return M.derive((d && d.rq && d.rq[st]) || [], meta.rules || {}, man && man.state ? man : null); };
+    const ret = r => r.state === 'NOT_SUBMITTED' && !!r.rejected;
+    const c = {approved: [], returned: [], newReq: [], resubmitted: [], lost: [], totals: {completed: 0, pending: 0, returned: 0, none: 0}};
+    for (const n of ALL) {
+      const b = stateOf(n, st), x = next.has(n) ? after(n) : b;
+      if (x.state === 'COMPLETED') c.totals.completed++; else if (x.state === 'PENDING') c.totals.pending++; else if (ret(x)) c.totals.returned++; else c.totals.none++;
+      if (!next.has(n)) continue;
+      if (x.state === 'COMPLETED' && b.state !== 'COMPLETED') c.approved.push(n);
+      else if (b.state === 'COMPLETED' && x.state !== 'COMPLETED') c.lost.push(n);
+      else if (ret(x) && !ret(b)) c.returned.push(n);
+      else if (x.state === 'PENDING' && ret(b)) c.resubmitted.push(n);
+      else if (x.state === 'PENDING' && b.state === 'NOT_SUBMITTED') c.newReq.push(n);
+    }
+    out[st] = c;
+  }
+  return out;
+}
+function changesText(changes, fileDate) {
+  const L = [];
+  for (const [st, c] of Object.entries(changes || {})) {
+    L.push('*Nesaj Sadayem — ' + M.STAGE_TITLE[st] + ' update' + (fileDate ? ' (' + fmtD(fileDate) + ')' : '') + '*');
+    const line = (icon, t, l) => { if (l.length) L.push(icon + ' ' + t + ' (' + l.length + '): ' + M.ranges(l)); };
+    line('✅', 'Approved', c.approved); line('🔁', 'Revise & resubmit / rejected', c.returned); line('↩️', 'Resubmitted', c.resubmitted); line('🆕', 'New requests', c.newReq); line('⚠️', 'No longer approved', c.lost);
+    if (!c.approved.length && !c.returned.length && !c.resubmitted.length && !c.newReq.length && !c.lost.length) L.push('No villa changed colour.');
+    L.push('Now: ' + c.totals.completed + ' completed · ' + c.totals.pending + ' pending · ' + c.totals.returned + ' returned · ' + c.totals.none + ' no request', '');
+  }
+  return L.join('\n').trim();
+}
+function showChanges(changes, fileDate) {
+  const ent = Object.entries(changes || {}); if (!ent.length) return;
+  const sec = (cls, t, l, col) => l.length ? '<div class="chg"><div class="chgh" style="color:' + col + '"><b>' + l.length + '</b> ' + esc(t) + '</div><div class="chgv">' + l.map(n => '<a href="#" data-v="' + n + '">' + n + '</a>').join('') + '</div></div>' : '';
+  let html = '<h2>What changed in this upload</h2>';
+  for (const [st, c] of ent) {
+    html += '<p class="muted" style="margin:6px 0 2px">' + esc(M.STAGE_TITLE[st]) + (fileDate ? ' · sheet of ' + esc(fmtD(fileDate)) : '') + '</p>' +
+      sec('a', 'turned green — approved', c.approved, '#1f6b31') + sec('r', 'sent back — revise & resubmit / rejected', c.returned, '#B3261E') + sec('s', 'resubmitted, waiting again', c.resubmitted, '#9a4f0b') + sec('n', 'new requests, waiting for inspection', c.newReq, '#9a4f0b') + sec('l', 'no longer approved — check these', c.lost, '#B3261E');
+    if (!c.approved.length && !c.returned.length && !c.resubmitted.length && !c.newReq.length && !c.lost.length) html += '<p>No villa changed colour.</p>';
+    html += '<p class="muted" style="margin:4px 0 10px">Now: ' + c.totals.completed + ' completed · ' + c.totals.pending + ' pending · ' + c.totals.returned + ' returned · ' + c.totals.none + ' no request</p>';
+  }
+  html += '<div class="row"><button class="btn pri" id="chgCopy">Copy for WhatsApp</button><button class="btn" id="chgShow">Show on map</button><button class="btn" data-close>Close</button></div>';
+  showModal(html);
+  $('chgCopy').onclick = () => copy(changesText(changes, fileDate));
+  $('chgShow').onclick = () => { const set = new Set(); for (const [, c] of ent) [...c.approved, ...c.returned, ...c.resubmitted, ...c.newReq, ...c.lost].forEach(n => set.add(n)); filter = {set, label: 'changed in the last upload'}; stage = ent[0][0]; hideModal(); renderAll(); $('fig').scrollIntoView({behavior: 'smooth'}); };
+  $('modal').querySelectorAll('[data-v]').forEach(el => el.onclick = e => { e.preventDefault(); stage = ent[0][0]; hideModal(); renderAll(); const v = +el.dataset.v; locate(v); openSheet(v); });
 }
 function previewList(out) {
   const rows = imp.rows, cols = imp.cols; const cmds = [], errs = [];
@@ -1059,13 +1116,14 @@ function restorePreview(j, name) {
 // ----- History & settings -----
 function renderHistory(p) {
   const r = meta.rules || {};
-  p.innerHTML = '<div class="panel"><h2>Import and update history</h2>' + (history.length ? '<div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Villas</th><th>Details</th><th></th></tr></thead><tbody>' + history.map(h => '<tr><td>' + esc(fmtDT(h.at)) + '</td><td>' + esc(h.label || h.kind) + (h.note ? '<div class="muted">' + esc(h.note) + '</div>' : '') + '</td><td>' + esc(M.ranges(h.villas || [])) + '</td><td class="muted">' + esc(h.counts ? Object.entries(h.counts).map(([k, v]) => v && typeof v === 'object' ? k + ': ' + v.requests + ' requests (' + v.new + ' new, ' + v.updated + ' updated' + (v.needDecision ? ', ' + v.needDecision + ' need a decision' : '') + ')' : k + ' ' + v).join(' · ') : (h.commands || []).map(c => M.STAGE_TITLE[c.stage] + ' ' + (c.state ? M.STATE_TITLE[c.state] : 'manual removed') + ': ' + c.villas).join('; ')) + '</td><td>' + (h.undone ? '<span class="muted">Undone</span>' : canWrite ? '<button class="btn" data-undo="' + esc(h.id) + '">Undo</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No updates yet.</p>') + '</div>' +
+  p.innerHTML = '<div class="panel"><h2>Import and update history</h2>' + (history.length ? '<div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Villas</th><th>Details</th><th></th></tr></thead><tbody>' + history.map(h => '<tr><td>' + esc(fmtDT(h.at)) + '</td><td>' + esc(h.label || h.kind) + (h.note ? '<div class="muted">' + esc(h.note) + '</div>' : '') + '</td><td>' + esc(M.ranges(h.villas || [])) + '</td><td class="muted">' + esc(h.counts ? Object.entries(h.counts).map(([k, v]) => v && typeof v === 'object' ? k + ': ' + v.requests + ' requests (' + v.new + ' new, ' + v.updated + ' updated' + (v.needDecision ? ', ' + v.needDecision + ' need a decision' : '') + ')' : k + ' ' + v).join(' · ') : (h.commands || []).map(c => M.STAGE_TITLE[c.stage] + ' ' + (c.state ? M.STATE_TITLE[c.state] : 'manual removed') + ': ' + c.villas).join('; ')) + (h.changes && Object.keys(h.changes).length ? '<div><a href="#" data-chg="' + esc(h.id) + '">' + esc(Object.values(h.changes).map(c => '✅ ' + c.approved.length + ' · 🔁 ' + c.returned.length + ' · 🆕 ' + c.newReq.length).join(' | ')) + ' — what changed</a></div>' : '') + '</td><td>' + (h.undone ? '<span class="muted">Undone</span>' : canWrite ? '<button class="btn" data-undo="' + esc(h.id) + '">Undo</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No updates yet.</p>') + '</div>' +
     '<div class="panel"><h2>Colour rules</h2><p class="muted">Shared by everyone who opens this page.</p>' +
     '<label class="row"><input type="checkbox" id="rAN"' + (r.approvedAsNotedIsComplete !== false ? ' checked' : '') + '> A closed request answered “Approved as Noted” counts as green</label>' +
     '<label class="row"><input type="checkbox" id="rNR"' + (r.closedWithoutResponseIsComplete !== false ? ' checked' : '') + '> A closed request with no recorded response counts as green</label>' +
     '<p class="muted">Always: an open request is orange; a request closed as Rejected or Revise &amp; Resubmit leaves the villa white with a note until a new revision is closed; unknown status words are never guessed.</p>' +
     '<h3>Saved status words</h3><p class="muted">' + esc(Object.entries(Object.assign({}, meta.statusMap)).map(([k, v]) => '“' + k + '” = ' + v).concat(Object.entries(Object.assign({}, meta.responseMap)).map(([k, v]) => '“' + k + '” = ' + v)).join(' · ') || 'Only the built-in words (Open, Closed, Approved, Approved as Noted, Rejected, …).') + '</p></div>';
   p.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => undoBatch(b.dataset.undo));
+  p.querySelectorAll('[data-chg]').forEach(b => b.onclick = e => { e.preventDefault(); const h = history.find(x => x.id === b.dataset.chg); if (h) showChanges(h.changes, h.fileDate); });
   const saveRules = async () => { if (!db) return toast('Needs the shared database'); const rules = {approvedAsNotedIsComplete: $('rAN').checked, closedWithoutResponseIsComplete: $('rNR').checked}; try { await db.doc('meta/project').set(clean(Object.assign({}, meta, {rules}))); if (db.flush) await db.flush(); toast('Rules saved'); schedulePublish(); } catch (e) { toast(e.message || String(e)); } };
   $('rAN').onchange = saveRules; $('rNR').onchange = saveRules;
   if (!canWrite) { $('rAN').disabled = true; $('rNR').disabled = true; }
