@@ -13,7 +13,7 @@
    PICTURE: the real master plan; villa footprints filled by stage colour / orange / white, block outlines in dark slate.
    COLOUR and TYPE: SAMAA white header with both logos, deep green-slate stage bar, SAMAA green accent; Inter Tight + Inter.
    LAYOUT: stage switch, drawing, three counters, one command box, then quiet tabs. */
-:root{color-scheme:light dark;--navy:#2C4428;--navy2:#36522F;--gold:#41623C;--bg:light-dark(#F3F5F1,#0f1712);--card:light-dark(#FFFFFF,#18231b);--ink:light-dark(#17263B,#E8EDF3);--mute:light-dark(#64748B,#9AA8BA);--line:light-dark(#E1E6DE,#2a3a2e);--done:#A4D6AC;--doneInk:light-dark(#2F7D3F,#8fd19b);--pend:#F4A259;--pendInk:light-dark(#B55F10,#f4b27a)}
+:root{color-scheme:light dark;--navy:#2C4428;--navy2:#36522F;--gold:#41623C;--bg:light-dark(#F3F5F1,#0f1712);--card:light-dark(#FFFFFF,#18231b);--ink:light-dark(#17263B,#E8EDF3);--mute:light-dark(#64748B,#9AA8BA);--line:light-dark(#E1E6DE,#2a3a2e);--done:#A4D6AC;--doneInk:light-dark(#2F7D3F,#8fd19b);--pend:#F4A259;--pendInk:light-dark(#B55F10,#f4b27a);--qOk:light-dark(#2F7D3F,#8fd19b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;overflow-x:clip}
@@ -185,8 +185,13 @@ body.snap .exp{display:none!important}
 .foot img{height:26px}
 .wf{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.wfrow td{border-top:0;padding-top:0;font-size:12.5px}
 .chg{margin:6px 0}.chgh{font-size:14px}.chgh b{font-size:18px}.chgv{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.chgv a{display:inline-block;min-width:34px;text-align:center;padding:3px 6px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:inherit;font-weight:600;font-size:13px}
-.sq .sqh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.sqas{color:#2a9bb5;font-weight:700;margin-top:2px}
-.sqk{margin:10px 0}.sqkt{color:#2a9bb5;font-weight:700;font-size:15px}.sqt td.n{text-align:center;font-weight:800;font-size:17px}.sqt th{white-space:normal}.sqt tr.mv td{background:rgba(42,155,181,.08)}.sqm{color:#b7791f;font-weight:700}.sqt td:last-child{min-width:170px}
+.sq .sqh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.sqas{color:var(--mute);font-weight:600;margin-top:3px}
+.sqk{margin:12px 0;padding:10px 14px;border-radius:10px;background:light-dark(#F3F7F1,#1c2a20);border-inline-start:3px solid var(--qOk)}.sqkt{color:var(--qOk);font-weight:800;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}.sqk>div{margin-top:3px}
+.sqt th{white-space:normal;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.sqt td{vertical-align:middle}.sqt td.n{text-align:center;font-weight:800;font-size:17px;color:var(--ink)}.sqt td.n.z{color:light-dark(#A3ADB9,#5f6c79);font-weight:600}
+.sqt tr.firm{background:light-dark(#F5F7F3,#152019)}.sqt tr.firm td{border-top:2px solid var(--line);background:transparent!important}.ftag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-inline-start:4px;color:var(--mute);border:1px solid var(--line);vertical-align:1px}
+.sqm{display:flex;flex-wrap:wrap;gap:5px}.mvc{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}.mvc.dn{color:var(--qOk);background:light-dark(#E6F3E8,#1f3324)}.mvc.up{color:var(--pendInk);background:light-dark(#FDF0E3,#36281a)}.mvc.nc{color:var(--mute);background:light-dark(#EEF1EC,#1f2a22)}
+.sqn{color:var(--mute);font-size:12.5px;margin-top:4px}.sqt td:last-child{min-width:190px}
+@media (max-width:640px){.sq .scroll{overflow:visible}.sqt,.sqt tbody{display:block}.sqt thead{display:none}.sqt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;padding:12px 4px;border-bottom:1px solid var(--line)}.sqt td{display:block;border:0!important;padding:0!important;background:none!important}.sqt td:first-child,.sqt td:last-child{grid-column:1/-1;min-width:0}.sqt td:first-child{font-size:15px;margin-bottom:2px}.sqt td.n{text-align:start;font-size:19px}.sqt td.n::after{content:attr(data-l);display:block;font-size:11px;font-weight:600;color:var(--mute);opacity:1;letter-spacing:.03em}.sqt td.n.z{color:light-dark(#A3ADB9,#5f6c79)}.sqt td:last-child{margin-top:6px}.sqt tr.firm{background:light-dark(#F7F8F6,#152019);border-radius:10px;border-top:2px solid var(--line)}}
 .pubbar{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#eef6ee;border:1px solid #cfe5d2;border-radius:12px;padding:10px 12px;font-size:14px}
 .pscard{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;background:var(--card,#fff)}
 .pshead{display:flex;justify-content:space-between;align-items:center;gap:10px}.pshead span{display:block;color:var(--mute);font-size:12.5px}
@@ -270,6 +275,6 @@ details summary{cursor:pointer;padding:6px 0;font-weight:600}
 <script src="ghdb.js?v=a0c84ddf"></script>
 <script src="fastxlsx.js?v=a0bc0e72"></script>
 <script src="logic.js?v=06fc63bd"></script>
-<script src="app.js?v=98fd9fd1"></script>
+<script src="app.js?v=c88c0b16"></script>
 </body>
 </html>
