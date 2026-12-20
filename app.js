@@ -672,7 +672,7 @@ function renderSection() {
 let imp = null;
 function renderImport(p) {
   p.innerHTML = '<div class="panel"><h2>Upload a Procore Excel</h2><p class="muted">Snagging, De-Snagging, Handover or Submittals logs. The stage of each request is read from the file (Activity / Title). You see the result before anything is saved, and every upload can be undone from History.</p>' +
-    '<label class="drop"><input type="file" id="iFile" accept=".xlsx,.xls,.csv,.txt,.json,.tsv"><span>⬆ Choose the Excel file</span></label>' +
+    '<label class="drop"><input type="file" id="iFile" accept=".xlsx,.xls,.csv,.txt,.json,.tsv,.pdf"><span>⬆ Choose the Excel file (or the daily Procore PDF)</span></label>' +
     '<div id="iBody"></div></div>';
   $('iFile').onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; };
   if (imp) renderImportBody();
@@ -682,7 +682,7 @@ async function readFile(f) {
   const fileDate = f.lastModified ? new Date(f.lastModified).toISOString().slice(0, 10) : null;
   $('iBody').innerHTML = '<p class="muted">Reading ' + esc(name) + '…</p>';
   try {
-    if (ext === 'pdf') throw new Error('PDF files are not read here. Export the same Procore list as Excel.');
+    if (ext === 'pdf') { $('iBody').innerHTML = ''; imp = null; switchSec('queue'); await importQueuePdf(f); return; }
     if (ext === 'json') {
       const j = JSON.parse(await f.text());
       if (j && j.format === 'mka-sync-1') { restorePreview(j, name); return; }
@@ -970,7 +970,7 @@ function sumText(s, prev) {
   return L.join('\n');
 }
 function renderQueue(p) {
-  if (!summaries.length) { p.innerHTML = '<div class="panel"><h2>Review queue</h2><p class="muted">No Procore summary yet.</p>' + (canWrite ? '<div class="row"><button class="btn pri" id="sqNew">Add a summary</button></div>' : '') + '</div>'; if ($('sqNew')) $('sqNew').onclick = () => editSummary(null); return; }
+  if (!summaries.length) { p.innerHTML = '<div class="panel"><h2>Review queue</h2><p class="muted">No Procore summary yet.</p>' + (canWrite ? '<div class="row"><button class="btn pri" id="sqPdf">⬆ Procore PDF</button><button class="btn" id="sqNew">Type a summary</button></div>' : '') + '</div>'; if ($('sqNew')) $('sqNew').onclick = () => editSummary(null); if ($('sqPdf')) $('sqPdf').onclick = pickQueuePdf; return; }
   const i = Math.max(0, summaries.findIndex(s => s.id === sumSel)); const s = summaries[i], prev = summaries[i + 1] || null;
   const mv = sumMovement(s, prev), t = sumTotals(s), pt = prev ? sumTotals(prev) : null; const sg = v => v > 0 ? '+' + v : String(v);
   const ch = (k, l) => '<b>' + l + ' ' + t[k] + '</b> <span class="muted">' + (pt ? '(' + (t[k] === pt[k] ? 'unchanged' : sg(t[k] - pt[k])) + ')' : '') + '</span>';
@@ -983,11 +983,53 @@ function renderQueue(p) {
       return '<tr class="' + (moved ? 'mv' : '') + '"><td><b>' + esc(r.name) + '</b></td><td class="n">' + (+r.snags || 0) + '</td><td class="n">' + (+r.requests || 0) + '</td><td class="n">' + (+r.asbuilt || 0) + '</td><td><div class="sqm">Requests ' + sg(m.d.requests || 0) + ' | Snags ' + sg(m.d.snags || 0) + (m.d.asbuilt ? ' | As-Built ' + sg(m.d.asbuilt) : '') + '</div><div class="muted">' + esc(prev ? (m.notes.length ? m.notes.join('; ') + '.' : 'No movement since the previous update.') : '—') + '</div></td></tr>'; }).join('') +
     '</tbody></table></div>' +
     '<div class="sqk"><span class="sqkt">Review team totals</span> <span class="muted">(excluding Makki)</span><div><b>' + t.snags + ' Snags | ' + t.requests + ' Requests' + (s.wirs != null ? ' (' + s.wirs + ' WIRs + ' + (s.mirs || 0) + ' MIRs)' : '') + ' | ' + t.asbuilt + ' As-Built Drawings</b></div></div>' +
-    '<div class="row"><button class="btn pri" id="sqCopy">Copy for WhatsApp</button>' + (canWrite ? '<button class="btn" id="sqNew">New summary</button><button class="btn" id="sqEdit">Edit this one</button>' : '') + '</div></div>';
+    '<div class="row"><button class="btn pri" id="sqCopy">Copy for WhatsApp</button>' + (canWrite ? '<button class="btn" id="sqPdf">⬆ Procore PDF</button><button class="btn" id="sqNew">Type a summary</button><button class="btn" id="sqEdit">Edit this one</button>' : '') + '</div>' + (s.source ? '<p class="muted" style="margin:6px 0 0">Source: ' + esc(s.source) + '</p>' : '') + '</div>';
+  if ($('sqPdf')) $('sqPdf').onclick = pickQueuePdf;
   if ($('sqPick')) $('sqPick').onchange = e => { sumSel = e.target.value; renderQueue(p); };
   $('sqCopy').onclick = () => copy(sumText(s, prev));
   if ($('sqNew')) $('sqNew').onclick = () => editSummary(null);
   if ($('sqEdit')) $('sqEdit').onclick = () => editSummary(s);
+}
+// Procore names that appear under another name in the daily summary
+const SQ_ALIAS = {'ahmed ali': 'Eng. Mohamed Khattab'};
+const sqKey = n => String(n).replace(/^(eng|mr|mrs|ms|dr)\.?\s+/i, '').toLowerCase().replace(/[^a-z]/g, '');
+function pickQueuePdf() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,application/pdf';
+  i.onchange = () => { if (i.files[0]) importQueuePdf(i.files[0]); }; i.click();
+}
+/** Read the daily Procore "Submittals by Location" PDF and turn it into a review-queue summary. */
+async function importQueuePdf(f) {
+  if (!canWrite) return toast('Only the editor can add summaries');
+  showModal('<h2>Reading the Procore PDF…</h2><p class="muted" id="qpS">' + esc(f.name) + '</p><div class="track"><i id="qpB" style="width:0%;background:var(--gold)"></i></div>');
+  try {
+    if (!window.pdfjsLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (window.pdfjsLib && !pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    if (!window.ProcorePdf) await loadScript('procorepdf.js?v=' + (window.__VPDF || '1'));
+    const res = await ProcorePdf.parse(pdfjsLib, new Uint8Array(await f.arrayBuffer()), (n, t) => { const b = $('qpB'), st = $('qpS'); if (b) b.style.width = (100 * n / t) + '%'; if (st) st.textContent = 'Page ' + n + ' of ' + t; });
+    if (!res.recs.length) throw new Error('No submittal rows were found. Is this the Procore “Submittals by Location” report?');
+    const sum = ProcorePdf.summarize(res);
+    const prev = summaries.find(x => !res.asOf || x.asOf < res.asOf) || summaries[0] || null;
+    // keep the reviewer names and order of the previous summary; reviewers no longer holding anything show 0
+    const byKey = new Map(); for (const r of sum.reviewers) { const a = SQ_ALIAS[r.name.toLowerCase()]; byKey.set(sqKey(a || r.name), Object.assign({}, r, {name: a || r.name})); }
+    const reviewers = [];
+    for (const r of (prev ? prev.reviewers : [{name: 'Eng. Ahmed Makki'}])) { const k = sqKey(r.name), got = byKey.get(k); reviewers.push({name: r.name, snags: got ? got.snags : 0, requests: got ? got.requests : 0, asbuilt: got ? got.asbuilt : 0}); byKey.delete(k); }
+    for (const r of byKey.values()) reviewers.push({name: /^(eng|mr|dr)\.?\s/i.test(r.name) ? r.name : 'Eng. ' + r.name, snags: r.snags, requests: r.requests, asbuilt: r.asbuilt});
+    const asOf = res.asOf || nowIso();
+    const same = summaries.find(x => Math.abs(new Date(x.asOf) - new Date(asOf)) < 90e3);
+    const id = same ? same.id : 'sq' + new Date(new Date(asOf).getTime() + 3 * 3600e3).toISOString().slice(0, 16).replace(/\D/g, '');
+    const doc = clean({asOf, reviewers, wirs: sum.wirs, mirs: sum.mirs, open: sum.open, source: 'Procore PDF · ' + f.name + ' · ' + res.pages + ' pages, ' + sum.open + ' open records', by: myId, at: nowIso()});
+    const old = summaries.filter(x => x.id !== id && x.asOf < asOf)[0] || null;
+    const t = sumTotals(doc), others = Object.entries(sum.elsewhere).map(([k, v]) => v + ' with ' + k).join(', ');
+    showModal('<h2>Procore PDF · ' + esc(fmtDT(asOf)) + '</h2>' + (same ? '<p class="muted">A summary for this time already exists — it will be replaced.</p>' : '') +
+      '<div class="scroll"><table class="sqt"><thead><tr><th>Reviewer</th><th>Snags</th><th>Requests</th><th>As-built</th></tr></thead><tbody>' +
+      reviewers.map(r => '<tr><td>' + esc(r.name) + '</td><td class="n">' + r.snags + '</td><td class="n">' + r.requests + '</td><td class="n">' + r.asbuilt + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<p><b>' + t.snags + ' Snags | ' + t.requests + ' Requests (' + sum.wirs + ' WIRs + ' + sum.mirs + ' MIRs) | ' + t.asbuilt + ' As-Built</b> <span class="muted">excluding Makki</span></p>' +
+      '<p class="muted">' + sum.open + ' open records in the file' + (others ? ' · ' + esc(others) : '') + (old ? ' · movement is worked out against ' + esc(fmtDT(old.asOf)) : '') + '</p>' +
+      '<div class="row"><button class="btn pri" id="qpSave">Save summary</button><button class="btn" data-close>Cancel</button></div>');
+    $('qpSave').onclick = async () => {
+      try { await db.doc('summaries/' + id).set(doc); if (db.flush) await db.flush(); hideModal(); sumSel = id; toast('Summary saved'); switchSec('queue'); } catch (e) { toast('Not saved: ' + (e.message || e), 6000); }
+    };
+  } catch (e) { hideModal(); toast('Could not read the PDF: ' + (e.message || e), 8000); }
 }
 /** Type a summary in by hand (reviewer queues from Procore). */
 function editSummary(s) {
