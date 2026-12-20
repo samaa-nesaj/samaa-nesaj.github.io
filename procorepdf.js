@@ -114,17 +114,23 @@
   // Count open records whose ball is with the consultant (SAMAA)
   function summarize(res, opts) {
     opts = opts || {};
-    const company = opts.company || /SAMAA/i, out = new Map(), other = {};
+    const company = opts.company || /SAMAA/i, out = new Map(), other = {}, firms = {};
     let wirs = 0, mirs = 0, open = 0;
     for (const r of res.recs) {
       if (r.status !== 'Open') continue; open++;
       const who = reviewerOf(r.bic); if (!who) continue;
-      if (!company.test(who.company)) { other[who.company || '?'] = (other[who.company || '?'] || 0) + 1; continue; }
-      const cat = category(r), o = out.get(who.name) || {name: who.name, snags: 0, requests: 0, asbuilt: 0, other: 0};
+      const cat = category(r);
+      if (!company.test(who.company)) {
+        const k = who.company || '?'; other[k] = (other[k] || 0) + 1;
+        const f = firms[k] || (firms[k] = {snags: 0, requests: 0, asbuilt: 0, other: 0});
+        if (cat === 'snag') f.snags++; else if (cat === 'asbuilt') f.asbuilt++; else if (cat === 'wir' || cat === 'mir') f.requests++; else f.other++;
+        continue;
+      }
+      const o = out.get(who.name) || {name: who.name, snags: 0, requests: 0, asbuilt: 0, other: 0};
       if (cat === 'snag') o.snags++; else if (cat === 'asbuilt') o.asbuilt++; else if (cat === 'wir') { o.requests++; wirs++; } else if (cat === 'mir') { o.requests++; mirs++; } else o.other++;
       out.set(who.name, o);
     }
-    return {asOf: res.asOf, open, wirs, mirs, reviewers: [...out.values()], elsewhere: other};
+    return {asOf: res.asOf, open, wirs, mirs, reviewers: [...out.values()], elsewhere: other, firms};
   }
   const api = {parse, summarize, category, reviewerOf};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else g.ProcorePdf = api;
