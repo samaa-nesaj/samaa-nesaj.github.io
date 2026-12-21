@@ -376,7 +376,7 @@
     gateSign(data.logos.samaa, -UXC, '#2C4428', 'SAMAA / NESAJ'); gateSign(data.logos.bcc, UXC, '#1E5AA8', 'BCC');
     // lamp posts
     st.lamps = [];
-    for (const [x, z] of [[-UXC - 7, 22], [-UXC + 7, 22], [UXC - 7, 22], [UXC + 7, 22], [-UXC, 2], [UXC, 2]]) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 34, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
+    for (const [x, z] of [-UXC, UXC].flatMap(ux => [[ux - 5, 21.5], [ux + 5, 21.5], [ux - 21, 17], [ux + 21, 17], [ux - 9, -5], [ux + 9, -5]])) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 30, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
     // labels
     st.labels = [
       {p: new T.Vector3(-UXC, 7.5, -19), t: 'SAMAA · Consultant'}, {p: new T.Vector3(UXC, 7.5, -19), t: 'BCC · Main contractor'}, {p: new T.Vector3(-UXC - 20.9, 7, -4), t: 'NESAJ'},
@@ -436,7 +436,7 @@
     sc.fillStyle = gr; sc.fillRect(0, 0, 2, 256); const stx = new T.CanvasTexture(sky); S.background = stx; S.fog = new T.Fog(on ? '#141f33' : '#e3e4dc', 230, 650);
     st.sun.intensity = on ? 0.06 : 0.66; st.hemi.intensity = on ? 0.16 : 0.5; st.M.lamp.emissive = new T.Color(on ? '#ffe2a8' : '#000');
     st.M.glass.emissive = new T.Color(on ? '#f6c97a' : '#000000'); st.M.screen.emissive = new T.Color(on ? '#5fa8ff' : '#0b2540');
-    for (const l of st.lamps) { l.L.intensity = on ? 3.4 : 0; l.head.material.emissive = new T.Color(on ? '#ffe3b0' : '#000'); }
+    for (const l of st.lamps) { l.L.intensity = on ? 1.7 : 0; l.head.material.emissive = new T.Color(on ? '#ffe3b0' : '#000'); }
     for (const mv of st.movers) mv.hl.intensity = on ? 3 : 0; syncBtns();
   }
 
