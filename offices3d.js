@@ -120,6 +120,8 @@
     W(-6, 6, -2.95, -2.85); W(-6, -0.49, 2.85, 2.95); W(0.46, 6, 2.85, 2.95); W(-6, 6, 2.85, 2.95, wall, 0.5, WH - 0.5);
     W(-6.05, -5.95, -2.9, 2.9); W(5.95, 6.05, -2.9, 2.9);
     { const yb = H0 + WH - 0.55; g.add(box(12.06, 0.32, 0.04, band, 0, yb, 2.97)); g.add(box(12.06, 0.32, 0.04, band, 0, yb, -2.97)); g.add(box(0.04, 0.32, 5.9, band, 6.07, yb, 0)); g.add(box(0.04, 0.32, 5.9, band, -6.07, yb, 0)); } // company colour band
+    const meet = u.use === 'meeting';
+    if (!meet) {
     // partitions: office walls with doors near the front, kitchen | WC wall, lobby wall with two doors
     W(-1.98, -1.88, -2.9, 1.55, inner); W(-1.98, -1.88, 2.77, 2.9, inner); W(1.77, 1.87, -2.9, 1.55, inner); W(1.77, 1.87, 2.77, 2.9, inner);
     W(-0.11, -0.01, -2.9, 0.01, inner); W(-1.93, -1.77, -0.04, 0.06, inner); W(-0.85, 0.8, -0.04, 0.06, inner); W(1.68, 1.82, -0.04, 0.06, inner);
@@ -130,7 +132,6 @@
       const mu = new T.Mesh(new T.BoxGeometry(side ? 0.09 : 0.05, h, side ? 0.05 : 0.09), st.M.frame); mu.position.set(x, H0 + y, z); g.add(mu); };
     for (const s of [-1, 1]) { win(s * 4, 2.93, 1.6, 1.1, 1.5); win(s * 4, -2.93, 1.6, 1.1, 1.5); win(s * 6.03, 0, 1.4, 1.1, 1.5, true); }
     win(-0.95, -2.93, 0.8, 0.5, 2.0); win(0.95, -2.93, 0.5, 0.4, 2.2);
-    for (const s of [-1, 1]) { g.add(box(0.85, 0.58, 0.32, st.M.white, s * 4.6, H0 + 1.0, -3.12)); const fan = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.02, 18), st.M.dark); fan.rotation.x = Math.PI / 2; fan.position.set(s * 4.6 - 0.12, H0 + 1.29, -3.29); g.add(fan); g.add(box(0.5, 0.06, 0.06, st.M.steel, s * 4.6, H0 + 0.95, -2.98)); }
     g.add(box(12.3, 0.12, 0.12, st.M.roof, 0, H0 + WH + 0.04, 3.08)); g.add(box(12.3, 0.12, 0.12, st.M.roof, 0, H0 + WH + 0.04, -3.08)); // gutters
     // entrance door (open), steps and a small canopy
     const doorM = st.M['door' + u.co] || (st.M['door' + u.co] = mat(co.band, {roughness: 0.5}));
@@ -141,7 +142,9 @@
     g.add(box(1.6, 0.22, 1.2, st.M.step, 0, 0, 3.5)); g.add(box(1.6, 0.22, 0.6, st.M.step, 0, 0.22, 3.2));
     g.add(box(2.2, 0.08, 1.3, st.M.roof, 0, H0 + 2.35, 3.5));
     if (((u.x * 3 + u.z) | 0) % 2 === 0) { const tk = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 1.1, 18), st.M.tank); tk.position.set(4.6, H0 + WH + 0.7, -1.6); tk.castShadow = true; g.add(tk); st.roofs.push(tk); const lid = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.08, 12), st.M.tank); lid.position.set(4.6, H0 + WH + 1.29, -1.6); g.add(lid); st.roofs.push(lid); }
+    }
     const ex = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.5, 10), st.M.red); ex.position.set(0.95, H0 + 0.9, 3.0); g.add(ex);
+    if (!meet) {
     // kitchen (next to the left office) and WC (next to the right office)
     g.add(box(1.75, 0.9, 0.6, st.M.counter, -1.0, H0, -2.55)); g.add(box(0.5, 0.05, 0.4, st.M.steel, -0.7, H0 + 0.9, -2.55));
     g.add(box(0.6, 1.5, 0.6, st.M.fridge, -1.55, H0, -1.6)); g.add(box(0.5, 0.3, 0.35, st.M.dark, -1.3, H0 + 0.9, -2.6));
@@ -158,16 +161,31 @@
     // office doors hinge on the front side and open flat against the long front wall
     inDoor(-1.93, 2.75, 1.12, Math.PI / 2, Math.PI / 2 * 0.97); inDoor(1.82, 2.75, 1.12, Math.PI / 2, -Math.PI / 2 * 0.97);
     inDoor(1.68, 0.01, 0.88, Math.PI, -Math.PI / 2 * 0.97); // WC door opens flat against the long partition
+    } else {
+      // meeting room: one open space, a conference table for 12, a screen and a whiteboard
+      const tz = -0.35, TL = 6.4, TD = 1.4;
+      g.add(box(TL, 0.06, TD, st.M.desk, 0, H0 + 0.72, tz));
+      for (const x of [-TL / 2 + 0.9, 0, TL / 2 - 0.9]) g.add(box(0.5, 0.72, 0.5, st.M.deskPanel, x, H0, tz));
+      const chair = (x, z, ry) => { const c = new T.Group(); c.position.set(x, H0, z); c.rotation.y = ry; g.add(c);
+        c.add(box(0.48, 0.08, 0.48, st.M.chair, 0, 0.44, 0)); c.add(box(0.48, 0.55, 0.06, st.M.chair, 0, 0.52, -0.24)); c.add(box(0.06, 0.44, 0.06, st.M.steel, 0, 0, 0)); };
+      for (let i = 0; i < 5; i++) { const x = -TL / 2 + 0.75 + i * (TL - 1.5) / 4; chair(x, tz - TD / 2 - 0.42, 0); chair(x, tz + TD / 2 + 0.42, Math.PI); }
+      chair(-TL / 2 - 0.5, tz, Math.PI / 2); chair(TL / 2 + 0.5, tz, -Math.PI / 2);
+      const tv = box(0.06, 0.95, 1.65, st.M.dark, -5.9, H0 + 1.05, tz); g.add(tv);
+      g.add(box(0.03, 0.85, 1.55, st.M.screen, -5.86, H0 + 1.1, tz));
+      g.add(box(0.45, 0.6, 1.2, st.M.counter, -5.6, H0, tz));
+      g.add(box(0.3, 1.1, 0.3, st.M.cooler, 5.6, H0, 2.4));
+    }
     // framed pictures and a whiteboard on the office walls
     const pic = (px, pz, ry, w, h, m) => { const f = box(w + 0.1, h + 0.1, 0.03, st.M.picFrame, 0, 0, 0); const p = new T.Group(); p.position.set(px, H0 + 1.55 - (h + 0.1) / 2, pz); p.rotation.y = ry; p.add(f); const art = new T.Mesh(new T.PlaneGeometry(w, h), m); art.position.set(0, (h + 0.1) / 2, 0.02); p.add(art); g.add(p); };
     const arts = st.arts, k0 = (u.x * 7 + u.z * 3) | 0;
     for (const s of [-1, 1]) {
       pic(s * 5.93, -1.85, -s * Math.PI / 2, 1.0, 0.68, arts[(k0 + (s > 0 ? 1 : 0)) & 3]);   // outer side wall
       pic(s * 5.35, -2.83, 0, 0.85, 0.58, arts[(k0 + (s > 0 ? 3 : 2)) & 3]);                // back wall
+      if (meet) { if (s > 0) pic(5.93, -0.35, -Math.PI / 2, 1.8, 1.0, st.arts[4]); continue; }
       pic(s * 1.98 + (s > 0 ? -0.05 : 0.05) * -1, -0.9, s * Math.PI / 2 * -1 + Math.PI, 1.3, 0.85, st.arts[4]); // whiteboard on the partition
     }
     g.position.set(u.x, 0, u.z); g.rotation.y = (u.rot || 0) * Math.PI / 180;
-    const info = {title: co.name, text: 'Office caravan: 2 offices (2 engineers’ desks each, laptop and 3 chairs per desk), kitchen next to the left office, WC next to the right office.'};
+    const info = meet ? {title: co.name + ' · Meeting room', text: 'Meeting room caravan: conference table for 12, screen and whiteboard.'} : {title: co.name, text: 'Office caravan: 2 offices (2 engineers’ desks each, laptop and 3 chairs per desk), kitchen next to the left office, WC next to the right office.'};
     g.traverse(m => { if (m.isMesh) m.userData.info = info; });
     return g;
   }
@@ -297,7 +315,8 @@
     }
     // two compounds, each with its own chain-link fence and gate: SAMAA + NESAJ (left), BCC (right)
     const Z0 = -25, Z1 = 25, GW = 7;
-    const yards = [{x0: -42, x1: -1.5, ux: -21}, {x0: 1.5, x1: 42, ux: 21}];
+    const UXC = 27.8; // centre of each compound (U of 3 + 2×2 caravans meeting corner to corner)
+    const yards = [{x0: -54.1, x1: -1.5, ux: -UXC}, {x0: 1.5, x1: 54.1, ux: UXC}];
     const sn = stoneTex(); for (const t of [sn.map, sn.bump]) t.repeat.set(4 / 3, 4 / 3);
     const gravM = new T.MeshStandardMaterial({color: '#ffffff', map: sn.map, bumpMap: sn.bump, bumpScale: 0.045, roughness: 0.95});
     const mt = meshTex(); const postM = mat('#8d969e', {metalness: 0.6, roughness: 0.4});
@@ -327,13 +346,13 @@
         st.leaves.push({pv, s, ux});
       }
       // U-shaped sidewalk in front of the offices (raised, with a kerb)
-      const SW = 2.2, h = 0.16, zb = -16, ze = 8, xl = ux - 12, xr = ux + 12;
+      const SW = 2.2, h = 0.16, zb = -16, ze = 8, xl = ux - 18, xr = ux + 18;
       const slab = (ax, az, bx, bz) => { const b = box(bx - ax, h, bz - az, walkM, (ax + bx) / 2, 0.04, (az + bz) / 2); b.castShadow = false; S.add(b); };
       slab(xl, zb, xr, zb + SW); slab(xl, zb + SW, xl + SW, ze); slab(xr - SW, zb + SW, xr, ze);
-      S.add(box(24 - 2 * SW, h + 0.04, 0.16, curbM, ux, 0.02, zb + SW + 0.08)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xl + SW + 0.08, 0.02, (zb + SW + ze) / 2)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xr - SW - 0.08, 0.02, (zb + SW + ze) / 2));
+      S.add(box(36 - 2 * SW, h + 0.04, 0.16, curbM, ux, 0.02, zb + SW + 0.08)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xl + SW + 0.08, 0.02, (zb + SW + ze) / 2)); S.add(box(0.16, h + 0.04, ze - zb - SW, curbM, xr - SW - 0.08, 0.02, (zb + SW + ze) / 2));
       // U-shaped parking along the sidewalk, cars nose-in towards the offices
       const bays = [];
-      for (let x = xl + SW + 1.5; x <= xr - SW - 1.4; x += 2.7) bays.push({x, z: zb + SW + 2.45, ry: Math.PI, sx: x, sz: zb + SW + 0.35, w: 1.6, d: 0.22});
+      for (let x = ux - 12 + SW + 1.5; x <= ux + 12 - SW - 1.4; x += 2.7) bays.push({x, z: zb + SW + 2.45, ry: Math.PI, sx: x, sz: zb + SW + 0.35, w: 1.6, d: 0.22});
       for (let z = zb + SW + 5.6; z <= ze - 1.3; z += 2.7) { bays.push({x: xl + SW + 2.45, z, ry: -Math.PI / 2, sx: xl + SW + 0.35, sz: z, w: 0.22, d: 1.6}); bays.push({x: xr - SW - 2.45, z, ry: Math.PI / 2, sx: xr - SW - 0.35, sz: z, w: 0.22, d: 1.6}); }
       bays.forEach((b, i) => {
         S.add(box(b.w, 0.13, b.d, mat('#d4d4cf'), b.sx, 0.04, b.sz)); // wheel stop
@@ -350,18 +369,18 @@
     furnish(S, desks);
     // company signs: on the roof of the middle caravan, and on each gate
     const roofSign = (src, x, z, ry, band, title, w) => { const s = sign(src, w || 5.6, 2.1, band); s.position.set(x, 3.6, z); s.rotation.y = ry; S.add(s); st.roofs.push(s); for (const k of [-1, 1]) { const p = box(0.1, 0.55, 0.1, mat('#5B6470'), x + Math.cos(ry) * k * 2.4, 3.1, z - Math.sin(ry) * k * 2.4); S.add(p); st.roofs.push(p); } s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Offices of ' + title + '.'}; }); };
-    roofSign(data.logos.samaa, -21, -18.6, 0, '#2C4428', 'SAMAA Engineering Consultation');
-    roofSign(data.logos.bcc, 21, -18.6, 0, '#1E5AA8', 'BCC — Main contractor');
-    roofSign(data.logos.nesaj, -36.4, -4, Math.PI / 2, '#1B7A93', 'NESAJ');
+    roofSign(data.logos.samaa, -UXC, -18.6, 0, '#2C4428', 'SAMAA Engineering Consultation');
+    roofSign(data.logos.bcc, UXC, -18.6, 0, '#1E5AA8', 'BCC — Main contractor');
+    roofSign(data.logos.nesaj, -UXC - 21.3, -4, Math.PI / 2, '#1B7A93', 'NESAJ');
     const gateSign = (src, ux, band, title) => { const s = sign(src, 3.2, 1.2, band); s.position.set(ux + GW / 2 + 2.3, 1.0, Z1 + 0.6); S.add(s); for (const k of [-1, 1]) S.add(box(0.08, 1.0, 0.08, mat('#5B6470'), ux + GW / 2 + 2.3 + k * 1.4, 0, Z1 + 0.6)); s.traverse(m => { if (m.isMesh) m.userData.info = {title, text: 'Gate of the ' + title + ' compound.'}; }); };
-    gateSign(data.logos.samaa, -21, '#2C4428', 'SAMAA / NESAJ'); gateSign(data.logos.bcc, 21, '#1E5AA8', 'BCC');
+    gateSign(data.logos.samaa, -UXC, '#2C4428', 'SAMAA / NESAJ'); gateSign(data.logos.bcc, UXC, '#1E5AA8', 'BCC');
     // lamp posts
     st.lamps = [];
-    for (const [x, z] of [[-21 - 7, 22], [-21 + 7, 22], [21 - 7, 22], [21 + 7, 22], [-21, 2], [21, 2]]) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 34, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
+    for (const [x, z] of [[-UXC - 7, 22], [-UXC + 7, 22], [UXC - 7, 22], [UXC + 7, 22], [-UXC, 2], [UXC, 2]]) { S.add(box(0.15, 7, 0.15, mat('#4b5563'), x, 0, z)); const head = new T.Mesh(new T.BoxGeometry(0.9, 0.2, 0.4), mat('#e5e7eb')); head.position.set(x + 0.4, 7, z); S.add(head); const L = new T.PointLight('#ffd9a0', 0, 34, 2); L.position.set(x + 0.4, 6.7, z); S.add(L); st.lamps.push({L, head}); }
     // labels
     st.labels = [
-      {p: new T.Vector3(-21, 7.5, -19), t: 'SAMAA · Consultant'}, {p: new T.Vector3(21, 7.5, -19), t: 'BCC · Main contractor'}, {p: new T.Vector3(-36, 7, -4), t: 'NESAJ'},
-      {p: new T.Vector3(-21, 4, Z1), t: 'SAMAA / NESAJ gate'}, {p: new T.Vector3(21, 4, Z1), t: 'BCC gate'}
+      {p: new T.Vector3(-UXC, 7.5, -19), t: 'SAMAA · Consultant'}, {p: new T.Vector3(UXC, 7.5, -19), t: 'BCC · Main contractor'}, {p: new T.Vector3(-UXC - 20.9, 7, -4), t: 'NESAJ'},
+      {p: new T.Vector3(-UXC, 4, Z1), t: 'SAMAA / NESAJ gate'}, {p: new T.Vector3(UXC, 4, Z1), t: 'BCC gate'}
     ].concat(st.villaLabels);
     // one car arriving at each compound through its gate, parking in a free bay, then leaving
     st.movers = yards.map((Y, i) => {
@@ -373,16 +392,16 @@
       return {m, hl, path, off: i * 17, ux: Y.ux};
     });
     // engineers walking along the sidewalks
-    st.walkers = [['eng', 21, '#cfe0f5'], ['thobe', -21], ['worker', 21], ['eng', -21, '#e8efe4'], ['eng', 21, '#f2f2f2'], ['thobe', -21]].map(([kind, ux, tint], i) => { const p = person(kind, tint); S.add(p); return {p, k: i / 6, ux, speed: 1.15 + Math.random() * 0.35}; });
+    st.walkers = [['eng', UXC, '#cfe0f5'], ['thobe', -UXC], ['worker', UXC], ['eng', -UXC, '#e8efe4'], ['eng', UXC, '#f2f2f2'], ['thobe', -UXC]].map(([kind, ux, tint], i) => { const p = person(kind, tint); S.add(p); return {p, k: i / 6, ux, speed: 1.15 + Math.random() * 0.35}; });
     // small groups standing and talking at the doors
     st.idle = [];
-    for (const [x, z, ry, kind] of [[-21 + 1.2, -15.2, Math.PI * 0.9, 'eng'], [-21 - 0.2, -14.6, -0.4, 'thobe'], [21 - 11.4, -2, Math.PI / 2, 'eng'], [21 - 10.6, -0.9, -2.2, 'worker'], [-21 + 11.2, 1, -1.6, 'eng']]) { const p = person(kind, '#dde7f2'); p.position.set(x, 0.2, z); p.rotation.y = ry; S.add(p); st.idle.push(p); }
-    st.walkPath = [[-10.9, 7], [-10.9, -14.9], [10.9, -14.9], [10.9, 7], [10.9, -14.9], [-10.9, -14.9], [-10.9, 7]];
+    for (const [x, z, ry, kind] of [[-UXC + 1.2, -15.2, Math.PI * 0.9, 'eng'], [-UXC - 0.2, -14.6, -0.4, 'thobe'], [UXC - 17.4, -2, Math.PI / 2, 'eng'], [UXC - 16.6, -0.9, -2.2, 'worker'], [-UXC + 17.2, 1, -1.6, 'eng']]) { const p = person(kind, '#dde7f2'); p.position.set(x, 0.2, z); p.rotation.y = ry; S.add(p); st.idle.push(p); }
+    st.walkPath = [[-16.9, 7], [-16.9, -14.9], [16.9, -14.9], [16.9, 7], [16.9, -14.9], [-16.9, -14.9], [-16.9, 7]];
   }
 
   // ---------- camera control (orbit / pan / zoom; mouse & touch) ----------
   function controls(dom) {
-    const c = st.cam; c.target = new T.Vector3(0, 2, 0); c.sph = {r: 120, th: 1.15, ph: 0.95};
+    const c = st.cam; c.target = new T.Vector3(0, 2, 0); c.sph = {r: 140, th: 1.15, ph: 0.95};
     const apply = () => { const s = c.sph; s.ph = Math.max(0.15, Math.min(1.45, s.ph)); s.r = Math.max(6, Math.min(520, s.r)); st.camera.position.set(c.target.x + s.r * Math.sin(s.ph) * Math.cos(s.th), c.target.y + s.r * Math.cos(s.ph), c.target.z + s.r * Math.sin(s.ph) * Math.sin(s.th)); st.camera.lookAt(c.target); };
     c.apply = apply; apply();
     const pts = new Map(); let last = null, moved = 0;
@@ -408,7 +427,7 @@
     if (!hit) { card.hidden = true; return; }
     card.hidden = false; card.innerHTML = ''; const b = document.createElement('b'); b.textContent = hit.object.userData.info.title; const t = document.createElement('div'); t.textContent = hit.object.userData.info.text || ''; card.append(b, t);
   }
-  function setInside(on) { st.inside = on; for (const r of st.roofs) r.visible = !on; if (on) { st.cam.target.set(-21, 1, -12); Object.assign(st.cam.sph, {r: 34, ph: 0.62}); st.cam.apply(); st.tour = false; } syncBtns(); }
+  function setInside(on) { st.inside = on; for (const r of st.roofs) r.visible = !on; if (on) { st.cam.target.set(-27.8, 1, -12); Object.assign(st.cam.sph, {r: 34, ph: 0.62}); st.cam.apply(); st.tour = false; } syncBtns(); }
   function syncBtns() { if (!st) return; st.root.querySelector('[data-a=inside]').setAttribute('aria-pressed', !!st.inside); st.root.querySelector('[data-a=tour]').setAttribute('aria-pressed', st.tour); st.root.querySelector('[data-a=night]').setAttribute('aria-pressed', st.night); st.root.querySelector('[data-a=labels]').setAttribute('aria-pressed', st.showLabels); }
   function setNight(on) {
     st.night = on; const S = st.scene;
@@ -475,7 +494,7 @@
     fit(); st.onResize = fit; window.addEventListener('resize', fit);
     root.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a;
       if (a === 'close') close(); else if (a === 'tour') { st.tour = !st.tour; syncBtns(); } else if (a === 'night') setNight(!st.night); else if (a === 'labels') { st.showLabels = !st.showLabels; syncBtns(); } else if (a === 'inside') setInside(!st.inside);
-      else if (a === 'reset') { st.cam.target.set(0, 2, 0); Object.assign(st.cam.sph, {r: 120, th: 1.15, ph: 0.95}); st.cam.apply(); } });
+      else if (a === 'reset') { st.cam.target.set(0, 2, 0); Object.assign(st.cam.sph, {r: 140, th: 1.15, ph: 0.95}); st.cam.apply(); } });
     st.onKey = e => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', st.onKey);
     st.raf = requestAnimationFrame(frame);
   }
